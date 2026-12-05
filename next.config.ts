@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const isProd = process.env.NODE_ENV === "production";
 
 /**
- * CSP — zamknięta lista źródeł. Fonty są samohostowane przez next/font,
+ * CSP — zamknięta lista źródeł. Fonty leżą w repozytorium (src/app/fonts),
  * więc nie potrzebujemy domen Google w `font-src`.
  */
 const csp = [

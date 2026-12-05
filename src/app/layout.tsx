@@ -1,14 +1,6 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
+// Montserrat (ten sam krój co na inicjatywaprojektowa.pl) — pliki w src/app/fonts, @font-face w globals.css.
 import "./globals.css";
-
-/** Montserrat 400/600 — ta sama para krojów co na inicjatywaprojektowa.pl, samohostowana. */
-const montserrat = Montserrat({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-montserrat",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "IP CRM — Inicjatywa Projektowa",
@@ -18,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pl" className={montserrat.variable}>
+    <html lang="pl">
       <body>{children}</body>
     </html>
   );
