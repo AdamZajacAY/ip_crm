@@ -1,0 +1,337 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActivityList } from "@/components/activities/ActivityList";
+import { ActionButton } from "@/components/ui/ActionButton";
+import { FormDialog } from "@/components/ui/FormDialog";
+import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
+import {
+  CLIENT_STATUS_LABEL,
+  DECISION_ROLE_LABEL,
+  LEAD_SOURCE_LABEL,
+  NEWSLETTER_STATUS_LABEL,
+  ORG_TYPE_LABEL,
+  PATH_LABEL,
+  REFERENCE_STATUS_LABEL,
+  SEGMENT_DESC,
+  SEGMENT_LABEL,
+  SEGMENT_PRIORITY,
+  STAGE_LABEL,
+  isTerminalStage,
+  labelOf,
+  type Segment,
+} from "@/lib/domain";
+import { formatDate, formatMoney, toDateInput } from "@/lib/format";
+import { activityFields, clientFields, contactFields, handoverFields, opportunityFields } from "@/lib/forms";
+import { prisma } from "@/lib/prisma";
+import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
+import { activitySelect, toActivityItem } from "@/server/activityView";
+import { formOptions } from "@/server/options";
+import { requireModule } from "@/server/session";
+
+export const dynamic = "force-dynamic";
+
+const REF_TONE = { DO_PROSBY: "warn", POPROSZONO: "neutral", OTRZYMANO: "good", ODMOWA: "outline" } as const;
+
+export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireModule("clients");
+  const { id } = await params;
+
+  const [client, options] = await Promise.all([
+    prisma.client.findUnique({
+      where: { id },
+      include: {
+        owner: { select: { fullName: true } },
+        contacts: { orderBy: [{ isActive: "desc" }, { isPrimary: "desc" }, { fullName: "asc" }] },
+        opportunities: {
+          orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { updatedAt: "desc" }],
+          select: { id: true, title: true, path: true, stage: true, source: true, value: true, leadDate: true, closedAt: true },
+        },
+        activities: { orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { dueAt: "desc" }], take: 40, select: activitySelect },
+        handovers: { orderBy: { handoverDate: "desc" }, include: { projectManager: { select: { fullName: true } } } },
+      },
+    }),
+    formOptions(),
+  ]);
+  if (!client) notFound();
+
+  const salesWriter = canWriteSales(user.role);
+  const financial = canSeeFinancials(user.role);
+  const segment = client.segment as Segment;
+  const open = client.opportunities.filter((o) => !isTerminalStage(o.stage));
+  const activities = client.activities.map((a) => toActivityItem(a, user));
+
+  const clientInitial = {
+    name: client.name,
+    orgType: client.orgType,
+    segment: client.segment,
+    status: client.status,
+    ownerId: client.ownerId ?? "",
+    onTargetList: client.onTargetList,
+    region: client.region ?? "",
+    city: client.city ?? "",
+    investmentsPerYear: client.investmentsPerYear === null ? "" : String(client.investmentsPerYear),
+    nip: client.nip ?? "",
+    website: client.website ?? "",
+    notes: client.notes ?? "",
+  };
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={`${labelOf(ORG_TYPE_LABEL, client.orgType)} · ${labelOf(CLIENT_STATUS_LABEL, client.status)}`}
+        title={client.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <SegmentTag segment={segment} />
+            <span>
+              <strong>{SEGMENT_LABEL[segment]}</strong> <span className="text-muted">· {SEGMENT_PRIORITY[segment]}</span>
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            {salesWriter && (
+              <FormDialog
+                title="Edycja klienta"
+                trigger="Edytuj"
+                triggerVariant="secondary"
+                fields={clientFields(options)}
+                initial={clientInitial}
+                url={`/api/clients/${client.id}`}
+                method="PATCH"
+                successMessage="Zapisano"
+              />
+            )}
+            <FormDialog
+              title="Nowa szansa"
+              trigger="+ Szansa"
+              fields={[
+                ...opportunityFields(options, { withClient: false, financial }),
+                { name: "clientId", type: "hidden" },
+                { name: "path", label: "Ścieżka", type: "select", options: Object.entries(PATH_LABEL).map(([value, label]) => ({ value, label })), required: true },
+              ]}
+              initial={{ clientId: client.id, path: segment === "A" ? "FORMALNA" : "RELACYJNA", ownerId: user.id }}
+              url="/api/opportunities"
+              redirectTo="/pipeline/{id}"
+              successMessage="Szansa dodana"
+            />
+          </>
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-6">
+          <Card
+            title="Osoby kontaktowe"
+            description="Na liście docelowej potrzebny decydent i osoba od przygotowania inwestycji"
+            action={
+              salesWriter && (
+                <FormDialog
+                  title="Nowa osoba"
+                  trigger="+ Osoba"
+                  triggerSize="sm"
+                  fields={[...contactFields(), { name: "clientId", type: "hidden" }]}
+                  initial={{ clientId: client.id, decisionRole: "DECYDENT", newsletter: "BRAK" }}
+                  url="/api/contacts"
+                  successMessage="Dodano"
+                />
+              )
+            }
+            padded={false}
+          >
+            {client.contacts.length === 0 ? (
+              <p className="px-5 py-4 text-[13px] text-muted">Brak osób kontaktowych.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {client.contacts.map((c) => (
+                  <li key={c.id} className={`flex flex-wrap items-start justify-between gap-3 px-5 py-3 ${c.isActive ? "" : "opacity-55"}`}>
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-semibold">
+                        {c.fullName}
+                        {c.isPrimary && <span className="ml-2 rounded-[2px] bg-accent px-1 text-[10.5px] font-semibold">główny</span>}
+                        {!c.isActive && <span className="ml-2 text-[11px] text-muted">nieaktywny</span>}
+                      </p>
+                      <p className="text-[12px] text-ink-soft">
+                        {[c.position, labelOf(DECISION_ROLE_LABEL, c.decisionRole)].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-muted">
+                        {c.email && <a href={`mailto:${c.email}`} className="hover:underline">{c.email}</a>}
+                        {c.phone && <span>{c.phone}</span>}
+                        {c.linkedinUrl && (
+                          <a href={c.linkedinUrl} target="_blank" rel="noreferrer" className="hover:underline">
+                            LinkedIn ↗
+                          </a>
+                        )}
+                        <span>Newsletter: {labelOf(NEWSLETTER_STATUS_LABEL, c.newsletter)}</span>
+                        {c.lastContactAt && <span>kontakt {formatDate(c.lastContactAt)}</span>}
+                      </p>
+                    </div>
+                    {salesWriter && (
+                      <div className="flex gap-1">
+                        <FormDialog
+                          title="Edycja osoby"
+                          trigger="Edytuj"
+                          triggerVariant="ghost"
+                          triggerSize="sm"
+                          fields={contactFields()}
+                          initial={{
+                            fullName: c.fullName,
+                            position: c.position ?? "",
+                            decisionRole: c.decisionRole,
+                            email: c.email ?? "",
+                            phone: c.phone ?? "",
+                            linkedinUrl: c.linkedinUrl ?? "",
+                            isPrimary: c.isPrimary,
+                            newsletter: c.newsletter,
+                            newsletterConsentSource: c.newsletterConsentSource ?? "",
+                            notes: c.notes ?? "",
+                          }}
+                          url={`/api/contacts/${c.id}`}
+                          method="PATCH"
+                          successMessage="Zapisano"
+                        />
+                        <ActionButton
+                          url={`/api/contacts/${c.id}`}
+                          body={{ isActive: !c.isActive }}
+                          variant="ghost"
+                          confirm={c.isActive ? "Dezaktywować osobę? Historia kontaktów zostaje." : undefined}
+                          success={c.isActive ? "Dezaktywowano" : "Przywrócono"}
+                        >
+                          {c.isActive ? "Dezaktywuj" : "Przywróć"}
+                        </ActionButton>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Szanse" description={`${open.length} otwartych · ${client.opportunities.length - open.length} zamkniętych`} padded={false}>
+            {client.opportunities.length === 0 ? (
+              <p className="px-5 py-4 text-[13px] text-muted">Brak szans.</p>
+            ) : (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Szansa</th>
+                    <th>Ścieżka</th>
+                    <th>Etap</th>
+                    <th>Źródło</th>
+                    {financial && <th className="num">Honorarium</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {client.opportunities.map((o) => (
+                    <tr key={o.id}>
+                      <td>
+                        <Link href={`/pipeline/${o.id}`} className="font-semibold hover:underline">
+                          {o.title}
+                        </Link>
+                        <span className="block text-[11.5px] text-muted">lead {formatDate(o.leadDate)}</span>
+                      </td>
+                      <td className="text-ink-soft">{o.path === "FORMALNA" ? "formalna" : "relacyjna"}</td>
+                      <td>
+                        {o.stage === "UMOWA" ? (
+                          <Pill tone="good">✓ Umowa</Pill>
+                        ) : o.stage === "PRZEGRANA" ? (
+                          <Pill tone="crit">✕ Przegrana</Pill>
+                        ) : o.stage === "REZYGNACJA" ? (
+                          <Pill tone="neutral">– Rezygnacja</Pill>
+                        ) : (
+                          labelOf(STAGE_LABEL, o.stage)
+                        )}
+                      </td>
+                      <td className="text-ink-soft">{labelOf(LEAD_SOURCE_LABEL, o.source)}</td>
+                      {financial && <td className="num">{formatMoney(o.value, true)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+
+          <Card
+            title="Aktywności"
+            action={
+              <FormDialog
+                title="Nowa aktywność"
+                trigger="+ Dodaj"
+                triggerSize="sm"
+                fields={activityFields(options, { fixed: { clientId: client.id }, salesWriter })}
+                initial={{ clientId: client.id, kind: "ROZMOWA", ownerId: user.id }}
+                url="/api/activities"
+                successMessage="Dodano"
+              />
+            }
+          >
+            <ActivityList items={activities} options={options} salesWriter={salesWriter} empty="Brak aktywności z tym klientem." />
+          </Card>
+        </div>
+
+        <aside className="space-y-6">
+          <Card title="Profil">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Field label="Opiekun">{client.owner?.fullName ?? "—"}</Field>
+              <Field label="Ostatni kontakt">{formatDate(client.lastContactAt)}</Field>
+              <Field label="Miasto">{client.city ?? "—"}</Field>
+              <Field label="Region">{client.region ?? "—"}</Field>
+              {client.investmentsPerYear !== null && <Field label="Inwestycji rocznie">{client.investmentsPerYear}</Field>}
+              <Field label="Lista docelowa">{client.onTargetList ? "✓ tak" : "nie"}</Field>
+              {client.nip && <Field label="NIP">{client.nip}</Field>}
+              {client.website && (
+                <Field label="Strona">
+                  <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noreferrer" className="link break-all">
+                    {client.website.replace(/^https?:\/\//, "")}
+                  </a>
+                </Field>
+              )}
+            </dl>
+            <p className="mt-4 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">{SEGMENT_DESC[segment]}</p>
+            {client.notes && <p className="mt-3 whitespace-pre-line text-[13px]">{client.notes}</p>}
+          </Card>
+
+          <Card
+            title="Odbiory i referencje"
+            description="Prośba o referencję przy każdym odbiorze projektu"
+            action={
+              salesWriter && (
+                <FormDialog
+                  title="Nowy odbiór"
+                  trigger="+ Odbiór"
+                  triggerSize="sm"
+                  fields={handoverFields(options)}
+                  initial={{ clientId: client.id, referenceStatus: "DO_PROSBY", handoverDate: toDateInput(new Date()) }}
+                  url="/api/handovers"
+                  successMessage="Dodano"
+                />
+              )
+            }
+          >
+            {client.handovers.length === 0 ? (
+              <p className="text-[13px] text-muted">Brak odbiorów.</p>
+            ) : (
+              <ul className="space-y-3">
+                {client.handovers.map((h) => (
+                  <li key={h.id} className="text-[13px]">
+                    <p className="font-semibold">{h.projectName}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                      {formatDate(h.handoverDate)}
+                      <Pill tone={REF_TONE[h.referenceStatus as keyof typeof REF_TONE] ?? "outline"}>
+                        {labelOf(REFERENCE_STATUS_LABEL, h.referenceStatus)}
+                      </Pill>
+                      {h.projectManager && <span>{h.projectManager.fullName}</span>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/sources/rekomendacje" className="link mt-4 inline-block text-[12.5px]">
+              Wszystkie odbiory →
+            </Link>
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}

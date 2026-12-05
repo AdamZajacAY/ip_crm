@@ -1,0 +1,528 @@
+// IP CRM — model danych systemu sprzedaży Inicjatywy Projektowej.
+// Konwencje z ELEVATE OS: nazwy modeli po angielsku, tabele po polsku (@@map),
+// słowniki trzymane jako String — listy wartości i etykiety są w src/lib/domain.ts.
+// Reguły międzypolowe, których Prisma nie wyrazi, są ograniczeniami CHECK w migracji.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  KONTA
+// ═══════════════════════════════════════════════════════════════════════════
+
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  fullName     String
+  passwordHash String?
+  /// ADMIN | PARTNER | COO | ARCHITEKT — patrz src/lib/domain.ts
+  role         String  @default("ARCHITEKT")
+  /// Funkcja w pracowni, np. "Wspólnik ds. komercji", "Kierownik projektu"
+  position     String?
+  isActive     Boolean @default(true)
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  ownedClients      Client[]           @relation("ClientOwner")
+  opportunities     Opportunity[]      @relation("OpportunityOwner")
+  teamLeadOpps      Opportunity[]      @relation("OpportunityTeamLead")
+  activities        Activity[]         @relation("ActivityOwner")
+  createdActivities Activity[]         @relation("ActivityCreator")
+  stageChanges      StageChange[]
+  gateAssessments   GoNoGoCard[]       @relation("GateAssessor")
+  gateBoard         GoNoGoCard[]       @relation("GateBoard")
+  partners          ReferralPartner[]
+  handovers         Handover[]
+  outreach          OutreachSequence[]
+  publications      Publication[]
+  timeEntries       SalesTimeEntry[]
+  targetUpdates     KpiTarget[]
+  auditLogs         AuditLog[]
+
+  @@index([role, isActive])
+  @@map("uzytkownicy")
+}
+
+/// Blokada logowania — limit prób w oknie czasowym per para (IP, e-mail).
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  success   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email, ip, createdAt])
+  @@map("proby_logowania")
+}
+
+/// Ślad audytowy każdej operacji zapisu.
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  /// JSON ze zmianami
+  meta      String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("dziennik_audytu")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  KLIENCI I KONTAKTY
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Zamawiający, inwestor albo organizacja z listy docelowej.
+model Client {
+  id                 String    @id @default(cuid())
+  name               String
+  /// A | B | C | D — segment z prezentacji „Skąd mają przychodzić nowi klienci"
+  segment            String
+  /// MIASTO | GMINA | INSTYTUCJA_KULTURY | SZKOLA | SIM | TBS | SPOLKA_MIESZKANIOWA | DEWELOPER | FIRMA | UCZELNIA | INSTYTUCJA | INNY
+  orgType            String    @default("INNY")
+  /// CEL | KONTAKT | ROZMOWY | KLIENT | NIEAKTYWNY
+  status             String    @default("CEL")
+  /// Lista docelowa outreachu (30 deweloperów i 15 SIM/TBS w 2–3 regionach)
+  onTargetList       Boolean   @default(false)
+  region             String?
+  city               String?
+  address            String?
+  website            String?
+  nip                String?
+  /// Deweloperzy segmentu C: 1–5 inwestycji rocznie
+  investmentsPerYear Int?
+  notes              String?
+  ownerId            String?
+  owner              User?     @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Data ostatniego kontaktu — przesuwana tylko do przodu (reguła ELEVATE OS)
+  lastContactAt      DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  contacts      Contact[]
+  opportunities Opportunity[]
+  activities    Activity[]
+  handovers     Handover[]
+
+  @@index([segment, status])
+  @@index([onTargetList])
+  @@map("klienci")
+}
+
+model Contact {
+  id           String    @id @default(cuid())
+  clientId     String
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fullName     String
+  position     String?
+  /// DECYDENT | PRZYGOTOWANIE_INWESTYCJI | ARCHITEKT_PROWADZACY | WPLYWOWY | INNY
+  decisionRole String    @default("INNY")
+  email        String?
+  phone        String?
+  linkedinUrl  String?
+  isPrimary    Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  notes        String?
+
+  /// Newsletter budowany wyłącznie ze zgodą: BRAK | KANDYDAT | ZAPISANY | WYPISANY.
+  /// KANDYDAT to np. kontakt z outreachu bez odpowiedzi — nie liczy się do subskrybentów.
+  newsletter              String    @default("BRAK")
+  newsletterConsentAt     DateTime?
+  /// KONFERENCJA | PORADNIK | OUTREACH | KLIENT | INNE
+  newsletterConsentSource String?
+
+  lastContactAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  activities    Activity[]
+  outreach      OutreachSequence[]
+  opportunities Opportunity[]
+
+  @@index([clientId])
+  @@index([newsletter])
+  @@map("kontakty")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  PROCES SPRZEDAŻY — dwie ścieżki, jedna bramka przed ofertą
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Opportunity {
+  id        String       @id @default(cuid())
+  title     String
+  clientId  String
+  client    Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contactId String?
+  contact   Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  /// FORMALNA (konkursy, przetargi) | RELACYJNA (5 nowych źródeł leadów)
+  path  String
+  /// Etap ścieżki — listy w src/lib/domain.ts. UMOWA | PRZEGRANA | REZYGNACJA to etapy końcowe.
+  stage String
+
+  /// Źródło leada — LEAD_SOURCES w src/lib/domain.ts
+  source            String
+  /// Doprecyzowanie: kto polecił, który post, jakie ogłoszenie
+  sourceDetail      String?
+  referralPartnerId String?
+  referralPartner   ReferralPartner? @relation(fields: [referralPartnerId], references: [id], onDelete: SetNull)
+  eventId           String?
+  event             Event?           @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  /// Kiedy lead faktycznie przyszedł — od tej daty liczony jest cykl sprzedaży
+  leadDate          DateTime         @default(now())
+
+  /// Prowadzi szansę (zwykle wspólnik ds. komercji)
+  ownerId    String?
+  owner      User?   @relation("OpportunityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Szef zespołu — przygotowuje analizę chłonności, ofertę albo pracę konkursową
+  teamLeadId String?
+  teamLead   User?   @relation("OpportunityTeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
+
+  /// MIESZKANIOWY | UZYTECZNOSC_PUBLICZNA | URBANISTYKA | REWITALIZACJA | BIUROWY_KOMERCYJNY
+  projectType String?
+  /// Rozmowa wstępna: potrzeby, działka, budżet, terminy
+  location    String?
+  plotArea    Float?
+  needs       String?
+
+  /// Szacowane honorarium netto — pole finansowe, redagowane wg roli
+  value             Float?
+  /// Budżet inwestycji / zamawiającego — pole finansowe
+  investorBudget    Float?
+  expectedCloseDate DateTime?
+
+  // ── ścieżka formalna ──
+  /// KONKURS | PRZETARG | ZAPYTANIE
+  procedure          String?
+  /// BZP | SARP | TED | INNE
+  announcementSource String?
+  announcementUrl    String?
+  submissionDeadline DateTime?
+  /// Analiza warunków: regulamin, kryteria, budżet
+  conditions         String?
+
+  // ── polecenie: podziękowanie i informacja zwrotna dla polecającego ──
+  referralThankedAt  DateTime?
+  referralFeedbackAt DateTime?
+
+  // ── zamknięcie ──
+  winFactors   String[]  @default([])
+  lossFactors  String[]  @default([])
+  /// Powód rezygnacji albo wnioski z przegranej
+  decisionNote String?
+  closedAt     DateTime?
+  /// Umowa: zaliczka, płatności etapowe, Karta Projektu
+  hasAdvance        Boolean @default(false)
+  hasStagedPayments Boolean @default(false)
+  projectCardDone   Boolean @default(false)
+
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  gate         GoNoGoCard?
+  stageChanges StageChange[]
+  activities   Activity[]
+  outreach     OutreachSequence?
+
+  @@index([path, stage])
+  @@index([clientId])
+  @@index([source, leadDate])
+  @@map("szanse")
+}
+
+/// Historia etapów — zasila lejek (ile szans weszło w analizę chłonności) i cykl sprzedaży.
+model StageChange {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fromStage     String?
+  toStage       String
+  changedById   String?
+  changedBy     User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  changedAt     DateTime    @default(now())
+
+  @@index([opportunityId])
+  @@index([toStage, changedAt])
+  @@map("historia_etapow")
+}
+
+/// Karta go/no-go — jedna bramka przed ofertą na obu ścieżkach.
+/// Przechowujemy oceny kryteriów; suma i decyzja są liczone przy każdym odczycie.
+model GoNoGoCard {
+  id            String      @id @default(cuid())
+  opportunityId String      @unique
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  /// { kodKryterium: 0..3 } — kryteria w GATE_CRITERIA (src/lib/domain.ts)
+  scores        Json
+  notes         String?
+  assessedById  String?
+  assessedBy    User?       @relation("GateAssessor", fields: [assessedById], references: [id], onDelete: SetNull)
+  assessedAt    DateTime    @default(now())
+
+  /// Decyzja zarządu dla wyniku 8–11 pkt: GO | NO_GO
+  boardDecision  String?
+  boardNote      String?
+  boardDecidedById String?
+  boardDecidedBy User?      @relation("GateBoard", fields: [boardDecidedById], references: [id], onDelete: SetNull)
+  boardDecidedAt DateTime?
+
+  @@map("karty_go_no_go")
+}
+
+/// Spotkanie, rozmowa, follow-up albo zadanie — jeden rekord, jedna lista (reguła ELEVATE OS).
+model Activity {
+  id          String  @id @default(cuid())
+  /// SPOTKANIE | ROZMOWA | FOLLOW_UP | ZADANIE
+  kind        String
+  title       String
+  description String?
+
+  clientId      String?
+  client        Client?          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contactId     String?
+  contact       Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  partnerId     String?
+  partner       ReferralPartner? @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  eventId       String?
+  event         Event?           @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  ownerId     String
+  owner       User    @relation("ActivityOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdById String?
+  createdBy   User?   @relation("ActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// Termin (zadanie, follow-up) albo początek (spotkanie, rozmowa)
+  dueAt    DateTime?
+  endAt    DateTime?
+  /// false = liczy się sam dzień, bez godziny
+  hasTime  Boolean   @default(false)
+  location String?
+  /// Rozmowa lub spotkanie z nowym kontaktem — wskaźnik tygodniowy „≥ 3 rozmowy"
+  newContact Boolean @default(false)
+
+  completedAt DateTime?
+  outcome     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerId, completedAt])
+  @@index([dueAt])
+  @@index([clientId])
+  @@index([opportunityId])
+  @@map("aktywnosci")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ŹRÓDŁA LEADÓW
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Rekomendacje: lista 20 partnerów polecających, kontakt raz na kwartał.
+model ReferralPartner {
+  id            String    @id @default(cuid())
+  fullName      String
+  company       String?
+  /// BRANZYSTA | KANCELARIA | RZECZOZNAWCA | GENERALNY_WYKONAWCA | INNY
+  type          String
+  email         String?
+  phone         String?
+  notes         String?
+  isActive      Boolean   @default(true)
+  ownerId       String?
+  owner         User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  lastContactAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  referrals  Opportunity[]
+  activities Activity[]
+
+  @@map("partnerzy_polecajacy")
+}
+
+/// Rekomendacje: odbiór projektu z prośbą o referencję i zgodę na wspólną publikację.
+/// Otrzymane referencje tworzą katalog do ofert segmentu A.
+model Handover {
+  id                   String    @id @default(cuid())
+  projectName          String
+  clientId             String?
+  client               Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  /// MIESZKANIOWY | UZYTECZNOSC_PUBLICZNA | URBANISTYKA | REWITALIZACJA | BIUROWY_KOMERCYJNY
+  projectType          String?
+  handoverDate         DateTime
+  projectManagerId     String?
+  projectManager       User?     @relation(fields: [projectManagerId], references: [id], onDelete: SetNull)
+  /// DO_PROSBY | POPROSZONO | OTRZYMANO | ODMOWA
+  referenceStatus      String    @default("DO_PROSBY")
+  referenceRequestedAt DateTime?
+  referenceReceivedAt  DateTime?
+  publicationConsent   Boolean   @default(false)
+  /// Link do skanu referencji w katalogu
+  documentUrl          String?
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([handoverDate])
+  @@map("odbiory_referencje")
+}
+
+/// LinkedIn outreach: sekwencja Dzień 0 → 3–5 → 10 → 20.
+/// Daty kroków są zapisane; następny krok i jego termin liczymy przy odczycie.
+model OutreachSequence {
+  id              String    @id @default(cuid())
+  contactId       String
+  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  ownerId         String?
+  owner           User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Dzień 0 — zaproszenie bez sprzedaży
+  invitedAt       DateTime
+  acceptedAt      DateTime?
+  /// Dzień 3–5 — wartość: case study albo poradnik
+  valueSentAt     DateTime?
+  valueAsset      String?
+  /// Dzień 10 — propozycja: analiza chłonności albo 30 minut rozmowy
+  proposalSentAt  DateTime?
+  /// ANALIZA_CHLONNOSCI | ROZMOWA_30
+  proposalType    String?
+  /// Dzień 20 — ostatni follow-up
+  finalFollowUpAt DateTime?
+  /// W_TOKU | SPOTKANIE | NEWSLETTER | BRAK_ODPOWIEDZI | ODMOWA
+  outcome         String    @default("W_TOKU")
+  outcomeAt       DateTime?
+  opportunityId   String?      @unique
+  opportunity     Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([invitedAt])
+  @@index([outcome])
+  @@map("sekwencje_outreach")
+}
+
+/// Publikacje na LinkedIn w czterech filarach.
+model Publication {
+  id          String    @id @default(cuid())
+  title       String
+  /// PROFIL_WSPOLNIKA | STRONA_FIRMY
+  channel     String
+  /// REALIZACJE | KOMENTARZ | KULISY_KONKURSOW | PORADY
+  pillar      String
+  /// POST | CASE_STUDY | PORADNIK
+  format      String    @default("POST")
+  /// POMYSL | W_PRZYGOTOWANIU | ZAPLANOWANA | OPUBLIKOWANA
+  status      String    @default("POMYSL")
+  plannedAt   DateTime?
+  publishedAt DateTime?
+  url         String?
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, publishedAt])
+  @@map("publikacje")
+}
+
+/// Newsletter kwartalny: jedna realizacja, jeden temat regulacyjny, jeden komentarz wspólnika.
+model NewsletterIssue {
+  id              String    @id @default(cuid())
+  title           String
+  /// np. "2027-Q1"
+  quarter         String
+  /// PLAN | W_PRZYGOTOWANIU | WYSLANY
+  status          String    @default("PLAN")
+  topicProject    String?
+  topicRegulation String?
+  topicComment    String?
+  /// Wezwanie do działania: analiza chłonności albo konsultacja programu
+  cta             String?
+  sentAt          DateTime?
+  /// Liczba odbiorców w chwili wysyłki (zamrożona, reguła „historia się nie zmienia")
+  recipients      Int?
+  opens           Int?
+  replies         Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("newsletter_wydania")
+}
+
+/// Konferencje branżowe: najwyżej 4–6 w roku, wystąpienie zamiast stoiska.
+model Event {
+  id              String    @id @default(cuid())
+  name            String
+  organizer       String?
+  city            String?
+  startDate       DateTime
+  endDate         DateTime?
+  /// Segmenty, do których kierujemy obecność: A, B, C, D
+  segments        String[]  @default([])
+  /// PLANOWANE | POTWIERDZONE | ODBYTE | ODRZUCONE
+  status          String    @default("PLANOWANE")
+  hasTalk         Boolean   @default(false)
+  talkTitle       String?
+  /// Spotkania umówione z wyprzedzeniem (cel 3–5)
+  meetingsPlanned Int?
+  /// Follow-up w 48 godzin po wydarzeniu
+  followUpDoneAt  DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  activities    Activity[]
+  opportunities Opportunity[]
+
+  @@index([startDate])
+  @@map("konferencje")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  POMIAR
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Tygodniowy budżet czasu wspólnika ds. komercji (12 h).
+model SalesTimeEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  /// SPOTKANIA | OUTREACH | PUBLIKACJE | REKOMENDACJE | KONFERENCJE | NEWSLETTER
+  category  String
+  hours     Float
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+  @@index([date])
+  @@map("czas_sprzedazy")
+}
+
+/// Cel wskaźnika ustawiony przez zarząd. Brak wiersza = wartość domyślna z prezentacji
+/// (src/lib/kpi.ts). Samych wartości KPI nie zapisujemy — liczone są z danych na żywo.
+model KpiTarget {
+  key         String   @id
+  value       Float
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+
+  @@map("cele_kpi")
+}

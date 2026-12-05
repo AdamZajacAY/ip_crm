@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+/*
+ * IP CRM — warstwa wizualna przeniesiona ze strony inicjatywaprojektowa.pl:
+ * ciepłe tło papieru #f4f3ed, druga powierzchnia #e0dfd9, czerń jako jedyny
+ * kolor tekstu, Montserrat 400/600, cienkie czarne linie i żółte zaznaczenie
+ * #f9ce4e. Żółty pracuje wyłącznie jako wypełnienie (zaznaczenie, bieżący
+ * tydzień, aktywna pozycja) — nigdy jako kolor tekstu.
+ *
+ * Kolory statusu są zarezerwowane dla stanu (na celu / blisko / poniżej)
+ * i zawsze idą w parze z ikoną i etykietą — nigdy sam kolor.
+ */
+
+:root {
+  color-scheme: light;
+  --bg: #f4f3ed;
+  --surface: #fbfaf6;
+  --surface-2: #e0dfd9;
+  --surface-3: #ebe9e2;
+  --line: #d6d4cb;
+  --rule: #000000;
+  --ink: #000000;
+  --ink-soft: #3d3c38;
+  --muted: #6b6961;
+  --accent: #f9ce4e;
+  --accent-soft: rgba(249, 206, 78, 0.3);
+  --good: #1d7a3e;
+  --good-soft: rgba(29, 122, 62, 0.1);
+  --warn: #8f5d00;
+  --warn-soft: rgba(196, 138, 0, 0.15);
+  --crit: #b42318;
+  --crit-soft: rgba(180, 35, 24, 0.09);
+  /* Rampa porządkowa (lejek, poziomy) — jeden odcień, zwalidowana: monotoniczna jasność */
+  --ramp-1: #a8a69d;
+  --ramp-2: #6b6a64;
+  --ramp-3: #111111;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-crit: var(--crit);
+  --color-crit-soft: var(--crit-soft);
+  --color-ramp-1: var(--ramp-1);
+  --color-ramp-2: var(--ramp-2);
+  --color-ramp-3: var(--ramp-3);
+  --font-sans: var(--font-montserrat), "HK Grotesk", Verdana, Geneva, sans-serif;
+}
+
+/* Warstwy: bez nich reguły globalne wygrywałyby z klasami Tailwinda (np. text-white na linku). */
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #000;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Etykieta sekcji — wersaliki jak w nawigacji strony IP */
+  .eyebrow {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Tabela — linie jak na stronie: czarna pod nagłówkiem, włosowe między wierszami */
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .tbl th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+  .tbl td {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .tbl tr:last-child td {
+    border-bottom: none;
+  }
+  .tbl .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tbl tbody tr:hover td {
+    background: var(--surface-3);
+  }
+
+  /* Pola formularzy */
+  .field {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 2px;
+    padding: 8px 10px;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+  }
+  .field:focus {
+    border-color: var(--ink);
+  }
+  textarea.field {
+    min-height: 80px;
+    resize: vertical;
+  }
+
+  /* Przyciski — czerń na papierze, zaokrąglenia minimalne (precyzja, nie miękkość) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 2px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .btn-primary {
+    background: #000;
+    color: #fff;
+    border: 1px solid #000;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #2a2a28;
+  }
+  .btn-secondary {
+    background: transparent;
+    color: #000;
+    border: 1px solid #000;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--accent);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid transparent;
+    padding: 6px 8px;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: #000;
+    background: var(--surface-3);
+  }
+  .btn-sm {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  /* Podkreślenie linku jak na stronie IP: gruba linia przy hover */
+  .link {
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .link:hover {
+    border-bottom-color: #000;
+  }
+}

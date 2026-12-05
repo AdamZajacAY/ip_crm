@@ -1,0 +1,16 @@
+node_modules/
+.next/
+generated/
+next-env.d.ts
+tsconfig.tsbuildinfo
+.DS_Store
+
+# Sekrety — nigdy do repozytorium
+.env
+.env.local
+.env.*.local
+
+# Dokumentacja wewnętrzna AdviseYou — nie do publicznego repozytorium
+*.pdf
+
+*.log

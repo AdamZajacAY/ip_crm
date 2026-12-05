@@ -1,0 +1,64 @@
+# Blueprint Render — jedna usługa web + jedna baza Postgres (wzorzec ELEVATE OS).
+# Wdrożenie: Render → New → Blueprint → wskaż repozytorium z tym plikiem.
+#
+# Sekrety oznaczone `sync: false` NIE trafiają do repozytorium — uzupełniasz je
+# w panelu Render (Environment).
+
+databases:
+  - name: ip-crm-db
+    databaseName: ip_crm
+    user: ip_crm
+    # Plan "free" nie robi kopii i Render kasuje bazę po 30 dniach.
+    # Przed wprowadzeniem prawdziwych danych klientów zmień na "starter".
+    plan: free
+    postgresMajorVersion: "16"
+    # Bez tego pola Render stawia bazę w Oregonie. Ten sam region co usługa:
+    # krótsze zapytania i dane osobowe w UE (RODO).
+    region: frankfurt
+
+services:
+  - type: web
+    name: ip-crm
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+
+    # `--include=dev` jest konieczne: przy NODE_ENV=production `npm ci` pomija
+    # devDependencies, a w nich są prisma, typescript i tailwindcss.
+    buildCommand: npm ci --include=dev && npm run build
+    # `start` najpierw dokłada migracje do bazy, potem podnosi serwer.
+    startCommand: npm run start
+
+    healthCheckPath: /login
+
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ip-crm-db
+          property: connectionString
+
+      - key: NODE_VERSION
+        value: "22.20.0"
+
+      - key: NODE_ENV
+        value: production
+
+      # Sekret sesji — Render wygeneruje losowy przy pierwszym wdrożeniu.
+      - key: AUTH_SECRET
+        generateValue: true
+
+      # Adres publiczny usługi — Render podstawia go sam.
+      - key: AUTH_URL
+        fromService:
+          type: web
+          name: ip-crm
+          envVarKey: RENDER_EXTERNAL_URL
+
+      - key: AUTH_TRUST_HOST
+        value: "true"
+
+      # Render stoi za odwrotnym proxy, więc X-Forwarded-For jest wiarygodny.
+      # Bez tego limit prób logowania widzi wszystkich pod jednym adresem.
+      - key: TRUST_PROXY
+        value: "true"
