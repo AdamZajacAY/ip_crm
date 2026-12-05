@@ -51,6 +51,14 @@ const segmentOptions = optionsOf(
 
 export function clientFields(opts: Pick<FormOptions, "users">): FieldSpec[] {
   return [
+    {
+      name: "nip",
+      label: "NIP",
+      type: "text",
+      placeholder: "np. 774-000-14-54",
+      hint: "Wpisz NIP i kliknij „Pobierz z KRS” — nazwa, adres i województwo przyjdą z rejestrów (wykaz podatników VAT i KRS).",
+      lookup: { url: "/api/registry/nip?nip=", label: "Pobierz z KRS" },
+    },
     { name: "name", label: "Nazwa", type: "text", required: true },
     { name: "orgType", label: "Typ organizacji", type: "select", options: optionsOf(ORG_TYPE_LABEL), required: true, half: true },
     { name: "segment", label: "Segment", type: "select", options: segmentOptions, required: true, half: true },
@@ -62,11 +70,11 @@ export function clientFields(opts: Pick<FormOptions, "users">): FieldSpec[] {
       type: "checkbox",
       hint: "30 deweloperów i 15 SIM/TBS w 2–3 regionach",
     },
-    { name: "region", label: "Region", type: "text", half: true, placeholder: "np. mazowieckie" },
+    { name: "address", label: "Adres", type: "text", placeholder: "ulica i numer, kod pocztowy, miejscowość" },
     { name: "city", label: "Miasto", type: "text", half: true },
+    { name: "region", label: "Region", type: "text", half: true, placeholder: "np. mazowieckie" },
     { name: "investmentsPerYear", label: "Inwestycji rocznie", type: "number", half: true, hint: "Deweloperzy C: 1–5" },
-    { name: "nip", label: "NIP", type: "text", half: true },
-    { name: "website", label: "Strona www", type: "text" },
+    { name: "website", label: "Strona www", type: "text", half: true },
     { name: "notes", label: "Notatki", type: "textarea" },
   ];
 }

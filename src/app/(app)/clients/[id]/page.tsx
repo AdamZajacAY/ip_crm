@@ -76,6 +76,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     onTargetList: client.onTargetList,
     region: client.region ?? "",
     city: client.city ?? "",
+    address: client.address ?? "",
     investmentsPerYear: client.investmentsPerYear === null ? "" : String(client.investmentsPerYear),
     nip: client.nip ?? "",
     website: client.website ?? "",
@@ -331,6 +332,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <Field label="Ostatni kontakt">{formatDate(client.lastContactAt)}</Field>
               <Field label="Miasto">{client.city ?? "—"}</Field>
               <Field label="Region">{client.region ?? "—"}</Field>
+              {client.address && (
+                <div className="col-span-2">
+                  <Field label="Adres">{client.address}</Field>
+                </div>
+              )}
               {client.investmentsPerYear !== null && <Field label="Inwestycji rocznie">{client.investmentsPerYear}</Field>}
               <Field label="Lista docelowa">{client.onTargetList ? "✓ tak" : "nie"}</Field>
               {client.nip && <Field label="NIP">{client.nip}</Field>}

@@ -99,6 +99,18 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
   na listę wykluczeń (jako skrót, nie jawnie) — nie da się jej dodać ponownie.
 - **„Usuń dane” to anonimizacja.** Dane osoby znikają nieodwracalnie, statystyki sprzedaży zostają.
 
+## Dane klienta z KRS po NIP
+
+W formularzu klienta (**+ Nowy klient** albo **Edytuj** na karcie klienta) wpisz NIP i kliknij **Pobierz z KRS**.
+CRM znajdzie firmę w wykazie podatników VAT Ministerstwa Finansów, a jeśli ma wpis w KRS — pobierze odpis
+z API KRS Ministerstwa Sprawiedliwości. Pokaże podgląd (nazwa, adres, miasto, województwo, strona www, typ organizacji,
+gdy wynika z nazwy, np. TBS, gmina, uczelnia); **Wstaw do formularza** przepisuje dane, a zapisuje je dopiero **Zapisz**.
+
+- Do rejestrów wysyłany jest tylko NIP. Oba źródła są publiczne i nie wymagają klucza.
+- Podmioty bez KRS (gminy, miasta, jednoosobowe działalności) dostają dane z wykazu VAT — bez województwa i strony www.
+- Wykaz VAT ma dzienny limit wyszukiwań; CRM pamięta wynik dla danego NIP przez dobę. Po wyczerpaniu limitu
+  komunikat prosi o spróbowanie następnego dnia albo wpisanie danych ręcznie.
+
 ## Import klientów z pliku CSV
 
 **Klienci → Import z CSV** (wspólnik, COO, administrator). Jeden wiersz = jedna organizacja; osoby kontaktowe dodaje

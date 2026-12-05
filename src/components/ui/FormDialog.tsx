@@ -18,6 +18,11 @@ export type FieldSpec =
       hint?: string;
       step?: string;
       half?: boolean;
+      /**
+       * Przycisk obok pola: GET `url` + wartość pola. Odpowiedź `{ fields, title?, note? }` —
+       * podgląd znalezionych wartości, które użytkownik wstawia do formularza jednym kliknięciem.
+       */
+      lookup?: { url: string; label: string };
     }
   | {
       name: string;
@@ -196,6 +201,51 @@ export function FormDialogBody({
 
   const set = (name: string, value: FormValues[string]) => setValues((prev) => ({ ...prev, [name]: value }));
 
+  // Wyszukiwanie (np. NIP → KRS): wynik czeka na podgląd, do formularza trafia dopiero po „Wstaw”.
+  const [found, setFound] = useState<{ field: string; fields: Record<string, string>; title?: string; note?: string } | null>(null);
+  const [searching, setSearching] = useState<string | null>(null);
+  const fieldNames = useMemo(() => new Set(fields.map((f) => f.name).filter(Boolean) as string[]), [fields]);
+
+  async function runLookup(name: string, lookup: { url: string; label: string }) {
+    const value = String(values[name] ?? "").trim();
+    if (!value) {
+      setError("Najpierw wpisz wartość, którą mam wyszukać.");
+      return;
+    }
+    setSearching(name);
+    setError(null);
+    setFound(null);
+    try {
+      const res = await fetch(lookup.url + encodeURIComponent(value));
+      if (!res.ok) {
+        setError(await readError(res));
+        return;
+      }
+      const data = await res.json();
+      const usable = Object.fromEntries(Object.entries((data.fields ?? {}) as Record<string, string>).filter(([k]) => fieldNames.has(k)));
+      setFound({ field: name, fields: usable, title: data.title, note: data.note });
+    } finally {
+      setSearching(null);
+    }
+  }
+
+  function applyFound() {
+    if (!found) return;
+    setValues((prev) => ({ ...prev, ...found.fields }));
+    setFound(null);
+    toast("Wstawiono dane — sprawdź je i zapisz formularz", "ok");
+  }
+
+  const display = (name: string, value: string) => {
+    const f = fields.find((x) => x.name === name);
+    if (f && f.type === "select") return f.options.find((o) => o.value === value)?.label ?? value;
+    return value;
+  };
+  const labelFor = (name: string) => {
+    const f = fields.find((x) => x.name === name);
+    return f && "label" in f && f.label ? f.label : name;
+  };
+
   // Pole zależne traci wartość, gdy zmienia się rodzic (osoba innego klienta).
   const parentKey = useMemo(
     () => fields.map((f) => (f.type === "select" && f.parentField ? String(values[f.parentField] ?? "") : "")).join("|"),
@@ -332,19 +382,66 @@ export function FormDialogBody({
                   onChange={(e) => set(f.name, e.target.value)}
                 />
               ) : (
-                <input
-                  id={id}
-                  className="field"
-                  type={f.type === "number" ? "text" : f.type}
-                  inputMode={f.type === "number" ? "decimal" : undefined}
-                  autoComplete={"autoComplete" in f ? f.autoComplete : f.type === "password" ? "new-password" : undefined}
-                  required={f.required}
-                  placeholder={f.placeholder}
-                  value={String(values[f.name] ?? "")}
-                  onChange={(e) => set(f.name, e.target.value)}
-                />
+                <div className="flex gap-2">
+                  <input
+                    id={id}
+                    className="field"
+                    type={f.type === "number" ? "text" : f.type}
+                    inputMode={f.type === "number" ? "decimal" : undefined}
+                    autoComplete={"autoComplete" in f ? f.autoComplete : f.type === "password" ? "new-password" : undefined}
+                    required={f.required}
+                    placeholder={f.placeholder}
+                    value={String(values[f.name] ?? "")}
+                    onChange={(e) => set(f.name, e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter w polu z wyszukiwaniem szuka, zamiast wysyłać formularz.
+                      if ("lookup" in f && f.lookup && e.key === "Enter") {
+                        e.preventDefault();
+                        void runLookup(f.name, f.lookup);
+                      }
+                    }}
+                  />
+                  {"lookup" in f && f.lookup && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary shrink-0"
+                      disabled={searching !== null}
+                      onClick={() => f.lookup && runLookup(f.name, f.lookup)}
+                    >
+                      {searching === f.name ? "Szukam…" : f.lookup.label}
+                    </button>
+                  )}
+                </div>
               )}
               {f.hint && <p className="mt-1 text-[12px] text-muted">{f.hint}</p>}
+              {found && found.field === f.name && (
+                <div className="mt-2 rounded-[3px] border border-ink bg-surface-2 p-3 text-[12.5px]">
+                  {found.title && <p className="mb-2 font-semibold">{found.title}</p>}
+                  <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
+                    {Object.entries(found.fields).map(([k, v]) => {
+                      const current = String(values[k] ?? "");
+                      return (
+                        <div key={k} className="contents">
+                          <dt className="text-muted">{labelFor(k)}</dt>
+                          <dd>
+                            {display(k, v)}
+                            {current && current !== v && <span className="ml-1.5 text-muted">(zastąpi: {display(k, current)})</span>}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  {found.note && <p className="mt-2 text-[11.5px] text-muted">{found.note}</p>}
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" className="btn btn-primary btn-sm" onClick={applyFound}>
+                      Wstaw do formularza
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFound(null)}>
+                      Nie wstawiaj
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
