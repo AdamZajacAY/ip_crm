@@ -27,7 +27,8 @@ services:
     # `--include=dev` jest konieczne: przy NODE_ENV=production `npm ci` pomija
     # devDependencies, a w nich są prisma, typescript i tailwindcss.
     buildCommand: npm ci --include=dev && npm run build
-    # `start` najpierw dokłada migracje do bazy, potem podnosi serwer.
+    # `start`: migracje bazy → konto administratora (tylko gdy baza nie ma żadnego
+    # konta) → serwer.
     startCommand: npm run start
 
     healthCheckPath: /login
@@ -48,12 +49,8 @@ services:
       - key: AUTH_SECRET
         generateValue: true
 
-      # Adres publiczny usługi — Render podstawia go sam.
-      - key: AUTH_URL
-        fromService:
-          type: web
-          name: ip-crm
-          envVarKey: RENDER_EXTERNAL_URL
+      # AUTH_URL celowo nieustawiony: przy AUTH_TRUST_HOST Auth.js bierze adres
+      # z nagłówków proxy Rendera, także po podpięciu własnej domeny.
 
       - key: AUTH_TRUST_HOST
         value: "true"
@@ -62,3 +59,14 @@ services:
       # Bez tego limit prób logowania widzi wszystkich pod jednym adresem.
       - key: TRUST_PROXY
         value: "true"
+
+      # Pierwsze konto administratora. Render pyta o te wartości przy tworzeniu
+      # Blueprintu. Konto powstaje przy starcie TYLKO wtedy, gdy w bazie nie ma
+      # jeszcze żadnego konta — restart nie nadpisze hasła zmienionego w aplikacji.
+      # Hasło: minimum 10 znaków. Po pierwszym logowaniu ADMIN_PASSWORD można usunąć.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

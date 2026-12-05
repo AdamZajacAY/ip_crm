@@ -97,18 +97,25 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
 
 Plik `render.yaml` opisuje całość: usługę web i bazę PostgreSQL we Frankfurcie (dane w UE).
 
-1. Załóż prywatne repozytorium na GitHubie i wypchnij projekt (plik `.env` i PDF-y są w `.gitignore` — nie trafią do repozytorium).
-2. W Render: **New → Blueprint** → wskaż repozytorium → **Apply**. Render sam utworzy bazę, wygeneruje `AUTH_SECRET`
-   i ustawi adres aplikacji.
-3. Po pierwszym wdrożeniu załóż konto administratora. W Render otwórz bazę `ip-crm-db` → **Connect** → skopiuj
-   **External Database URL** i uruchom lokalnie:
-   ```bash
-   DATABASE_URL='skopiowany-adres' ADMIN_EMAIL='twoj@email.pl' ADMIN_PASSWORD='min-10-znakow' ADMIN_NAME='Imię Nazwisko' npm run db:bootstrap
-   ```
-4. Zaloguj się na adresie z Render, w **Administracji** załóż konta zespołu (wspólnik, COO, architekci).
-5. **Przed wprowadzeniem prawdziwych danych klientów** zmień w `render.yaml` plan bazy z `free` na `starter`
+1. Repozytorium: prywatne `github.com/AdamZajacAY/ip_crm` (plik `.env` i PDF-y są w `.gitignore` — nie trafiają do niego).
+2. Zaloguj się na **dashboard.render.com** kontem GitHub i daj Renderowi dostęp do repozytorium `ip_crm`.
+3. **New → Blueprint** → wybierz `ip_crm` → podaj nazwę Blueprintu (np. `ip-crm`).
+4. Render pokaże bazę `ip-crm-db` i usługę `ip-crm` oraz poprosi o trzy wartości — dane pierwszego administratora:
+   `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (minimum 10 znaków). Wpisz je i kliknij **Deploy Blueprint**.
+   `AUTH_SECRET` Render generuje sam, adres bazy podpina sam.
+5. Pierwsze wdrożenie trwa 5–10 minut. Konto administratora powstaje przy starcie, **tylko** gdy baza nie ma jeszcze
+   żadnego konta — restart nie nadpisze hasła zmienionego później w aplikacji.
+6. Otwórz adres `https://ip-crm….onrender.com` (widoczny na górze strony usługi), zaloguj się i w **Administracji**
+   załóż konta zespołu (wspólnik, COO, architekci). `ADMIN_PASSWORD` można potem usunąć z zakładki **Environment**.
+7. **Przed wprowadzeniem prawdziwych danych klientów** zmień w `render.yaml` plan bazy z `free` na `starter`
    (plan darmowy nie robi kopii zapasowych i Render usuwa taką bazę po 30 dniach), a usługi web — na płatny,
    żeby nie usypiała się po 15 minutach bezczynności.
+
+Awaryjnie (np. zapomniane hasło administratora): w Render otwórz bazę `ip-crm-db` → **Connect** → skopiuj
+**External Database URL** i uruchom lokalnie:
+```bash
+DATABASE_URL='skopiowany-adres' ADMIN_EMAIL='twoj@email.pl' ADMIN_PASSWORD='min-10-znakow' npm run db:bootstrap
+```
 
 Na produkcji **nie uruchamiaj** `npm run db:seed` — czyści bazę (skrypt odmówi pracy, chyba że ustawisz `ALLOW_DEMO_SEED=1`).
 

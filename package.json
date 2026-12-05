@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node ./node_modules/next/dist/bin/next dev --port 3010",
     "build": "node ./node_modules/prisma/build/index.js generate && node ./node_modules/next/dist/bin/next build",
-    "start": "node ./node_modules/prisma/build/index.js migrate deploy && node ./node_modules/next/dist/bin/next start -p ${PORT:-3010}",
+    "start": "node ./node_modules/prisma/build/index.js migrate deploy && node ./node_modules/tsx/dist/cli.mjs scripts/bootstrap-admin.ts --if-no-users && node ./node_modules/next/dist/bin/next start -p ${PORT:-3010}",
     "lint": "node ./node_modules/eslint/bin/eslint.js .",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "db:generate": "node ./node_modules/prisma/build/index.js generate",

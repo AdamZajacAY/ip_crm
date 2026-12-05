@@ -14,12 +14,29 @@ import { prisma } from "../src/lib/prisma";
  *   DATABASE_URL='postgresql://…' ADMIN_EMAIL=jan@firma.pl ADMIN_PASSWORD='…' ADMIN_NAME='Jan Kowalski' npm run db:bootstrap
  *
  * Skrypt jest idempotentny: istniejące konto dostaje rolę ADMIN i nowe hasło.
+ *
+ * Z flagą `--if-no-users` (tak woła go `npm run start` na Renderze) działa tylko na
+ * pustej bazie: bez zmiennych ADMIN_* albo gdy jest już jakiekolwiek konto — nic nie
+ * robi. Dzięki temu restart usługi nie nadpisze hasła zmienionego w aplikacji.
  */
 
 async function main() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   const fullName = process.env.ADMIN_NAME?.trim() || "Administrator";
+
+  if (process.argv.includes("--if-no-users")) {
+    if (!email || !password) {
+      console.log("Konto administratora: brak ADMIN_EMAIL / ADMIN_PASSWORD — pomijam.");
+      await prisma.$disconnect();
+      return;
+    }
+    if ((await prisma.user.count()) > 0) {
+      console.log("Konto administratora: w bazie są już konta — pomijam.");
+      await prisma.$disconnect();
+      return;
+    }
+  }
 
   if (!email || !password) {
     console.error(
