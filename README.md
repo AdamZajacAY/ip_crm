@@ -99,6 +99,18 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
   na listę wykluczeń (jako skrót, nie jawnie) — nie da się jej dodać ponownie.
 - **„Usuń dane” to anonimizacja.** Dane osoby znikają nieodwracalnie, statystyki sprzedaży zostają.
 
+## Import klientów z pliku CSV
+
+**Klienci → Import z CSV** (wspólnik, COO, administrator). Jeden wiersz = jedna organizacja; osoby kontaktowe dodaje
+się potem ręcznie na karcie klienta, bo każda wymaga podstawy prawnej i źródła danych (RODO).
+
+1. Kliknij **Pobierz szablon CSV**, wpisz klientów w Excelu i zapisz jako CSV (UTF-8 albo zwykły „CSV” z polskiego Excela).
+2. Kolumny: **Nazwa** (wymagana), **Segment** (A–D) albo **Typ organizacji** (z niego CRM dobierze segment), Status
+   (domyślnie „Na liście docelowej”), Miasto, Region, Adres, Strona www, NIP, Notatki.
+3. **Sprawdź plik** pokazuje podgląd: co zostanie dodane, co już jest w CRM, który wiersz ma błąd i dlaczego.
+4. **Dodaj N klientów** zapisuje tylko poprawne, nowe wiersze. Klient o tej samej nazwie (bez względu na wielkość liter
+   i polskie znaki) nie zostanie dodany drugi raz, więc ten sam plik można bezpiecznie wczytać ponownie.
+
 ## Finanse i Dysk Google
 
 Moduł **Finanse** (menu po lewej) liczy budżet sam, z danych wejściowych arkusza: projekty z planem płatności,
@@ -264,8 +276,8 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 
 - Integracji z LinkedIn, pocztą i kalendarzem (kroki outreachu i spotkania wpisuje się ręcznie).
 - Powiadomień e-mail — przypomnienia są na pulpicie w „Wymaga uwagi”.
-- Importu klientów z pliku (Excel/CSV) i eksportu raportów (jest eksport danych jednej osoby na żądanie RODO
-  i eksport tabel budżetu do CSV w module Finanse).
+- Importu osób kontaktowych z pliku (klientów-organizacje można wczytać z CSV) i eksportu raportów (jest eksport
+  danych jednej osoby na żądanie RODO i eksport tabel budżetu do CSV w module Finanse).
 - Zapisu z CRM do arkusza na Dysku Google — synchronizacja budżetu działa w jedną stronę (Dysk → CRM).
 - Kopii zapasowych poza planem Render (ELEVATE OS ma skrypt `startup-backup.ts`, którego tu nie przeniesiono).
 

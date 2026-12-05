@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClientImport } from "@/components/clients/ClientImport";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { EmptyState, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
 import {
@@ -96,15 +97,18 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         description="Zamawiający i inwestorzy w czterech segmentach z prezentacji. B i C to priorytet 2027 — tam budujemy listę docelową outreachu."
         actions={
           canWriteSales(user.role) && (
-            <FormDialog
-              title="Nowy klient"
-              trigger="+ Nowy klient"
-              fields={clientFields(options)}
-              initial={{ status: "CEL", ownerId: user.id }}
-              url="/api/clients"
-              redirectTo="/clients/{id}"
-              successMessage="Klient dodany"
-            />
+            <div className="flex flex-wrap gap-2">
+              <ClientImport />
+              <FormDialog
+                title="Nowy klient"
+                trigger="+ Nowy klient"
+                fields={clientFields(options)}
+                initial={{ status: "CEL", ownerId: user.id }}
+                url="/api/clients"
+                redirectTo="/clients/{id}"
+                successMessage="Klient dodany"
+              />
+            </div>
           )
         }
       />

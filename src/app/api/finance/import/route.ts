@@ -1,6 +1,7 @@
 import { CSV_TABLES, CSV_TABLE_LABEL, plural, type CsvTable } from "@/lib/finance/dict";
 import { ApiError, ok, withAuth } from "@/server/api";
 import { audit } from "@/server/services/audit";
+import { decodeCsv } from "@/server/csv";
 import { CsvError, importCsv, MAX_CSV_BYTES } from "@/server/finance/csv";
 import { importWorkbook } from "@/server/finance/service";
 import { saveCsvTable } from "@/server/finance/store";
@@ -43,14 +44,7 @@ export const POST = withAuth("finance", async (user, req) => {
     if (!CSV_TABLES.includes(table)) throw new ApiError(422, "Wybierz, którą tabelę zawiera plik CSV.");
     if (!year) throw new ApiError(422, "Wybierz rok budżetu.");
     if (file.size > MAX_CSV_BYTES) throw new ApiError(413, "Plik CSV jest za duży (limit 2 MB).");
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    // Excel na Windows zapisuje CSV w Windows-1250 — bez tego „ł” i „ś” zamieniają się w krzaki.
-    let text: string;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch {
-      text = new TextDecoder("windows-1250").decode(bytes);
-    }
+    const text = decodeCsv(new Uint8Array(await file.arrayBuffer()));
     let result;
     try {
       result = importCsv(table, text, { keepNames });

@@ -17,6 +17,7 @@ import {
 import type { ActualInput, BudgetAssumptions, BudgetInput, FixedCostInput, ProjectInput, TeamInput } from "@/lib/finance/model";
 import type { CategoryBudgets } from "@/lib/finance/budgets";
 import { assumptionKey, assumptionValue, parseContractForm, parseStatus } from "@/server/finance/workbook";
+import { CsvError, csvCell, csvHeader, parseCsv, toCsv } from "@/server/csv";
 import { parseLooseNumber } from "@/server/finance/xlsx";
 
 /**
@@ -29,7 +30,7 @@ import { parseLooseNumber } from "@/server/finance/xlsx";
 
 export const MAX_CSV_BYTES = 2 * 1024 * 1024;
 
-export class CsvError extends Error {}
+export { CsvError };
 
 export type CsvResult = {
   rows: number;
@@ -42,70 +43,10 @@ export type CsvResult = {
     | { table: "wykonanie"; actuals: ActualInput[] };
 };
 
-// ── Parser ───────────────────────────────────────────────────────────────────
-
-function detectDelimiter(firstLine: string): string {
-  const counts = [";", ",", "\t"].map((d) => ({ d, n: firstLine.split(d).length - 1 }));
-  counts.sort((a, b) => b.n - a.n);
-  return counts[0].n > 0 ? counts[0].d : ";";
-}
-
-export function parseCsv(text: string): string[][] {
-  const src = text.replace(/^﻿/, "");
-  const firstLine = src.split(/\r?\n/, 1)[0] ?? "";
-  const delim = detectDelimiter(firstLine);
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (src[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += ch;
-      continue;
-    }
-    if (ch === '"' && field === "") quoted = true;
-    else if (ch === delim) {
-      row.push(field);
-      field = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && src[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else field += ch;
-  }
-  if (field !== "" || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
-}
-
-type Header = { find: (...tests: ((h: string) => boolean)[]) => number | null; raw: string[] };
-
-function header(row: string[]): Header {
-  const norm = row.map((h) => normalizeText(h));
-  return {
-    raw: row,
-    find: (...tests) => {
-      for (const t of tests) {
-        const i = norm.findIndex((h) => h && t(h));
-        if (i >= 0) return i;
-      }
-      return null;
-    },
-  };
-}
+// ── Parser ──────────────────────────────────────────────────────────────────
 
 const num = (v: string | undefined) => (v === undefined ? null : parseLooseNumber(v));
-const cell = (row: string[], i: number | null) => (i === null ? "" : (row[i] ?? "").trim());
+const cell = csvCell;
 const share = (v: number) => (Math.abs(v) > 1 ? v / 100 : v);
 const MONTH_KEYS = MONTHS.map((m) => normalizeText(m));
 
@@ -146,7 +87,7 @@ function parseMonth(raw: string): number | null {
 export function importCsv(table: CsvTable, text: string, opts: { keepNames: boolean }): CsvResult {
   const rows = parseCsv(text);
   if (rows.length < 2) throw new CsvError("Plik CSV jest pusty albo ma tylko nagłówek.");
-  const h = header(rows[0]);
+  const h = csvHeader(rows[0]);
   const body = rows.slice(1);
   const warnings: string[] = [];
   const warn = (line: number, msg: string) => warnings.length < 50 && warnings.push(`Wiersz ${line + 2}: ${msg}`);
@@ -295,16 +236,6 @@ export function importCsv(table: CsvTable, text: string, opts: { keepNames: bool
 // ── Eksport ──────────────────────────────────────────────────────────────────
 
 const NUMBER = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2, useGrouping: false });
-
-function csvValue(v: string | number | null | undefined): string {
-  if (v === null || v === undefined) return "";
-  const s = typeof v === "number" ? NUMBER.format(v) : v;
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-export function toCsv(rows: (string | number | null | undefined)[][]): string {
-  return "﻿" + rows.map((r) => r.map(csvValue).join(";")).join("\r\n") + "\r\n";
-}
 
 const pct = (v: number) => `${NUMBER.format(Math.round(v * 10000) / 100)}%`;
 

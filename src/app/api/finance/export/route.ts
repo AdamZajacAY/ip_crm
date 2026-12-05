@@ -2,17 +2,9 @@ import { CSV_TABLES, type CsvTable } from "@/lib/finance/dict";
 import { ApiError, withAuth } from "@/server/api";
 import { audit } from "@/server/services/audit";
 import { categoryBudgets } from "@/lib/finance/budgets";
+import { csvResponse } from "@/server/csv";
 import { exportBudgetsCsv, exportCsv } from "@/server/finance/csv";
 import { loadBudget, loadLineOverrides } from "@/server/finance/store";
-
-const csvResponse = (body: string, name: string) =>
-  new Response(body, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name}"`,
-      "Cache-Control": "no-store",
-    },
-  });
 
 /**
  * Tabela budżetu jako CSV (separator „;”, przecinek dziesiętny — otwiera się
