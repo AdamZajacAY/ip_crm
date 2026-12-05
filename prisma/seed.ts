@@ -83,6 +83,10 @@ const gate = (s: [number, number, number, number, number, number]) => ({
 });
 
 async function wipe() {
+  // Finanse: budżety (projekty, zespół, koszty i wykonanie usuwają się kaskadowo) i powiązanie z Dyskiem.
+  // Dane demo nie zawierają budżetu — prawdziwy wczytuje się importem, nigdy z seeda.
+  await prisma.financeBudget.deleteMany();
+  await prisma.financeDriveSource.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.loginAttempt.deleteMany();
   await prisma.privacyRequest.deleteMany();

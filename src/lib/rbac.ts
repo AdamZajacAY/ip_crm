@@ -17,6 +17,7 @@ export const MODULES = [
   "kpi",
   "time",
   "privacy",
+  "finance",
   "account",
   "admin",
 ] as const;
@@ -33,6 +34,8 @@ const READ_ACCESS: Record<ModuleKey, Role[]> = {
   time: ["ADMIN", "PARTNER", "COO"],
   // Rejestr żądań RODO, przegląd retencji, eksport danych osoby — zarząd i koordynacja.
   privacy: ["ADMIN", "PARTNER", "COO"],
+  // Budżet firmy: wynik, gotówka i wynagrodzenia zespołu — wyłącznie zarząd.
+  finance: ["ADMIN", "PARTNER"],
   // Własne konto: hasło, weryfikacja dwuetapowa, eksport własnych danych — każdy.
   account: ["ADMIN", "PARTNER", "COO", "ARCHITEKT"],
   admin: ["ADMIN"],

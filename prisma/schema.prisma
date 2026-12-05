@@ -65,6 +65,9 @@ model User {
   targetUpdates     KpiTarget[]
   auditLogs         AuditLog[]
   privacyRequests   PrivacyRequest[]   @relation("PrivacyHandler")
+  budgetImports     FinanceBudget[]    @relation("BudgetImporter")
+  driveSources      FinanceDriveSource[]
+  categoryBudgets   FinanceCategoryBudget[]
 
   @@index([role, isActive])
   @@map("uzytkownicy")
@@ -622,4 +625,188 @@ model Suppression {
   createdAt   DateTime @default(now())
 
   @@map("lista_wykluczen")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  FINANSE — budżet roczny, prognoza gotówki, wykonanie
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Przechowujemy wyłącznie DANE WEJŚCIOWE budżetu (założenia, projekty z planem
+// płatności, zespół, koszty stałe). Przychody, koszty, wynik i saldo gotówki CRM
+// liczy przy każdym odczycie (src/lib/finance/model.ts) — tak samo jak arkusz,
+// ale bez jego błędów formuł. Słowniki wartości: src/lib/finance/dict.ts.
+
+/// Budżet roku — założenia z zakładki „Założenia". Jeden budżet na rok.
+model FinanceBudget {
+  id                 String    @id @default(cuid())
+  year               Int       @unique
+  /// Docelowa marża (zysk / przychody), np. 0.15
+  targetMargin       Float     @default(0.15)
+  /// Saldo gotówki na 1 stycznia. Null = nie wpisano (nieznane to nie zero)
+  openingCash        Float?
+  /// Dodatkowe opóźnienie wszystkich płatności (test warunków skrajnych)
+  extraDelayMonths   Int       @default(0)
+  /// Podwykonawcy (branże) jako udział w przychodach
+  subcontractorShare Float     @default(0.15)
+  /// Narzut pracodawcy na umowę o pracę (ZUS + PPK)
+  employerOnCost     Float     @default(0.22)
+  /// Podwyżka dla wszystkich i miesiąc, od którego obowiązuje
+  raisePct           Float     @default(0)
+  raiseFromMonth     Int       @default(1)
+  /// Miesiąc wypłaty premii rocznych (koszt rozkładany po 1/12)
+  bonusPayMonth      Int       @default(12)
+  /// Premie za poprzedni rok wypłacane w tym roku (gotówka, koszt w poprzednim roku)
+  priorBonuses       Float     @default(0)
+  priorBonusMonth    Int       @default(3)
+
+  /// XLSX | CSV | DYSK_GOOGLE
+  sourceKind   String?
+  sourceName   String?
+  importedAt   DateTime?
+  importedById String?
+  importedBy   User?     @relation("BudgetImporter", fields: [importedById], references: [id], onDelete: SetNull)
+  /// Uwagi z ostatniego importu arkusza: błędy formuł, uzgodnienie z sumami arkusza (JSON)
+  importNotes  Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects   FinanceProject[]
+  team       FinanceTeamMember[]
+  fixedCosts FinanceFixedCost[]
+  actuals    FinanceActual[]
+  lines      FinanceCategoryBudget[]
+
+  @@map("budzety")
+}
+
+/// Budżet kategorii ustalony przez zarząd. Bez wpisu budżet kategorii = plan liczony
+/// z danych budżetu (zasada „liczone, nie wpisywane” — zapisujemy tylko decyzje).
+model FinanceCategoryBudget {
+  id           String        @id @default(cuid())
+  budgetId     String
+  budget       FinanceBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  /// Linia budżetu: BUDGET_LINES w src/lib/finance/dict.ts
+  line         String
+  /// Budżet roczny (PLN)
+  annual       Float
+  /// PLAN — rozkład jak w planie | ROWNO — po 1/12
+  distribution String        @default("PLAN")
+  note         String?
+  updatedById  String?
+  updatedBy    User?         @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([budgetId, line])
+  @@map("budzet_kategorie")
+}
+
+/// Projekt i jego planowane płatności w roku budżetu (zakładka „Projekty").
+model FinanceProject {
+  id            String        @id @default(cuid())
+  budgetId      String
+  budget        FinanceBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  /// Kolejność wiersza w arkuszu
+  position      Int
+  /// Numer projektu z arkusza, np. "46" albo "73b"
+  code          String?
+  name          String
+  /// ZREALIZOWANY | W_REALIZACJI | NOWY
+  status        String
+  /// PROJEKT | NADZOR_AUTORSKI | ANALIZA | INNE — rozpoznawany z nazwy, do poprawienia w CSV
+  product       String        @default("PROJEKT")
+  contractValue Float?
+  /// 0–1; 1 = podpisana umowa
+  probability   Float
+  /// Ryzyko przesunięcia odbioru etapu i zapłaty (miesiące)
+  delayMonths   Int           @default(0)
+  /// Planowane płatności wg umowy, styczeń–grudzień (12 pozycji)
+  payments      Float[]
+  /// Znaczniki z importu, np. "VAT" (kwota liczona z ×1,23), "CZESC_ETAPU" (×0,7)
+  flags         String[]      @default([])
+  notes         String?
+
+  @@index([budgetId, position])
+  @@map("budzet_projekty")
+}
+
+/// Osoba albo etat w zespole (zakładka „Zespół"). Dane płacowe — moduł tylko dla zarządu.
+model FinanceTeamMember {
+  id                  String        @id @default(cuid())
+  budgetId            String
+  budget              FinanceBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  position            Int
+  /// Stanowisko albo „Osoba N" — imiona i nazwiska tylko, gdy zarząd zaznaczy to przy imporcie
+  label               String
+  /// UOP | UOP_UOD | UOD | B2B
+  contractForm        String
+  /// UoP: brutto, B2B: faktura netto
+  monthlyPay          Float
+  /// Miesiąc rozpoczęcia pracy w roku budżetu (1–12)
+  startMonth          Int           @default(1)
+  /// Premia roczna jako % wynagrodzenia, np. 0.1
+  bonusPct            Float         @default(0)
+  /// Koszt pracodawcy / mies. wpisany w arkuszu. Null = liczony z narzutu
+  employerCostMonthly Float?
+
+  @@index([budgetId, position])
+  @@map("budzet_zespol")
+}
+
+/// Pozycja kosztów stałych miesięcznie (zakładka „Założenia").
+model FinanceFixedCost {
+  id            String        @id @default(cuid())
+  budgetId      String
+  budget        FinanceBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  position      Int
+  /// BIURO | LICENCJE | AUTO | KSIEGOWOSC | MARKETING | POZOSTALE
+  category      String
+  name          String
+  monthlyAmount Float
+  flags         String[]      @default([])
+
+  @@index([budgetId, position])
+  @@map("budzet_koszty_stale")
+}
+
+/// Wykonanie: faktyczne wpływy i wydatki w miesiącu (import CSV z banku albo księgowości).
+model FinanceActual {
+  id          String        @id @default(cuid())
+  budgetId    String
+  budget      FinanceBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  /// 1–12
+  month       Int
+  /// WPLYW | WYDATEK
+  kind        String
+  category    String?
+  /// Kwota zawsze dodatnia — kierunek mówi `kind`
+  amount      Float
+  description String?
+
+  @@index([budgetId, month])
+  @@map("budzet_wykonanie")
+}
+
+/// Plik budżetu na Dysku Google synchronizowany do CRM (jeden plik na rok budżetu).
+model FinanceDriveSource {
+  id              String    @id @default(cuid())
+  year            Int       @unique
+  fileId          String
+  fileName        String?
+  mimeType        String?
+  /// Czas ostatniej zmiany pliku na Dysku — bez zmiany synchronizacja nic nie importuje
+  driveModifiedAt DateTime?
+  /// Czy przenosić imiona i nazwiska z zakładki „Zespół" (domyślnie nie — minimalizacja danych)
+  keepNames       Boolean   @default(false)
+  lastSyncAt      DateTime?
+  /// ZAKTUALIZOWANO | BEZ_ZMIAN | BLAD
+  lastStatus      String?
+  lastError       String?
+  updatedById     String?
+  updatedBy       User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("synchronizacja_dysk")
 }

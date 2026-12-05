@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BUDGET_DISTRIBUTIONS, BUDGET_LINES } from "@/lib/finance/dict";
 import {
   ACTIVITY_KINDS,
   ANNOUNCEMENT_SOURCES,
@@ -393,4 +394,31 @@ export const privacyRequestPatchSchema = z.object({
   contactId: optId,
   partnerId: optId,
   notes: optText(),
+});
+
+// ── Finanse ──────────────────────────────────────────────────────────────────
+const budgetYear = z.number().int().min(2000).max(2100);
+
+export const driveSourceSchema = z.object({
+  year: budgetYear,
+  /** Link do pliku na Dysku albo samo ID */
+  link: z.string().trim().min(10, "Wklej link do pliku z Dysku Google").max(500),
+  keepNames: z.boolean().default(false),
+});
+
+export const driveSyncSchema = z.object({
+  year: budgetYear,
+  /** Importuj także wtedy, gdy plik na Dysku się nie zmienił */
+  force: z.boolean().default(false),
+  /** Wywołanie automatyczne przy otwarciu modułu — nie częściej niż co godzinę */
+  auto: z.boolean().default(false),
+});
+
+/** Budżet kategorii ustalony przez zarząd (kwota roczna + rozkład na miesiące). */
+export const categoryBudgetSchema = z.object({
+  year: budgetYear,
+  line: z.enum(BUDGET_LINES),
+  annual: z.number().min(0, "Budżet nie może być ujemny").max(1_000_000_000),
+  distribution: z.enum(BUDGET_DISTRIBUTIONS).default("PLAN"),
+  note: optText(500),
 });

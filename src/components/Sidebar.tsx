@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
     ],
   },
   { href: "/kpi", label: "KPI i cele", module: "kpi" },
+  { href: "/finance", label: "Finanse", module: "finance" },
   { href: "/time", label: "Czas sprzedaży", module: "time" },
   { href: "/privacy", label: "Ochrona danych", module: "privacy" },
   { href: "/admin", label: "Administracja", module: "admin" },

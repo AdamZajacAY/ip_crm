@@ -21,6 +21,7 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | ↳ Newsletter | Wydania kwartalne (realizacja + regulacje + komentarz + CTA), 150 subskrybentów wyłącznie ze zgodą | slajd 8 |
 | ↳ Konferencje | 4–6 wydarzeń, wystąpienia, ≥ 3 spotkania na wydarzenie, follow-up w 48 h | slajd 8 |
 | **KPI i cele** | 8 tygodni rytmu tygodniowego, lejek, czynniki wygranych/przegranych, cele źródeł; zarząd może zmienić cele | slajdy 11, 12 |
+| **Finanse** | Budżet roczny z arkusza (.xlsx), plików CSV albo Dysku Google: najważniejsze punkty, prognoza miesiąc po miesiącu ze scenariuszami (opóźnienie płatności, szansa nowych projektów, kwoty netto), projekty i harmonogram wpływów obok pipeline'u CRM, koszty i zespół, kontrola danych (błędy formuł, VAT, kredyt), wykonanie wobec planu. **Widzą tylko Wspólnik i Administrator** | arkusz „Budżet 2027” |
 | **Czas sprzedaży** | Budżet 12 h tygodniowo (4 / 3 / 2,5 / 1 / 1 / 0,5) i wpisy czasu | slajd 9 |
 | **Ochrona danych** | Rejestr żądań RODO z terminem liczonym automatycznie, klauzula informacyjna do skopiowania, sprzeciwy, przegląd okresów przechowywania, lista wykluczeń, sprzątanie danych technicznych | — |
 | **Moje konto** | Zmiana hasła, weryfikacja dwuetapowa (aplikacja + kody zapasowe), ostatnie logowania, wylogowanie ze wszystkich urządzeń, eksport własnych danych | — |
@@ -69,7 +70,7 @@ Po dopisaniu zamknij i otwórz Terminal ponownie.
 | E-mail | Rola | Co widzi |
 | --- | --- | --- |
 | `wspolnik@ip.local` | Wspólnik | Wszystko poza administracją; decyduje o kartach 8–11 pkt |
-| `coo@ip.local` | COO | Cały proces, przypomnienia, KPI |
+| `coo@ip.local` | COO | Cały proces, przypomnienia, KPI (bez Finansów) |
 | `architekt@ip.local` | Architekt (szef zespołu) | Swoje szanse i aktywności, bez kwot i KPI |
 | `kierownik@ip.local` | Architekt (kierowniczka projektu) | Jak wyżej + swoje odbiory i referencje |
 | `admin@ip.local` | Administrator | Wszystko + konta użytkowników |
@@ -98,6 +99,98 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
   na listę wykluczeń (jako skrót, nie jawnie) — nie da się jej dodać ponownie.
 - **„Usuń dane” to anonimizacja.** Dane osoby znikają nieodwracalnie, statystyki sprzedaży zostają.
 
+## Finanse i Dysk Google
+
+Moduł **Finanse** (menu po lewej) liczy budżet sam, z danych wejściowych arkusza: projekty z planem płatności,
+zespół, koszty stałe i założenia. Formuły arkusza nie są potrzebne — błąd formuły w Excelu nie psuje wyników w CRM,
+a zakładka **Kontrola danych** pokazuje, gdzie arkusz liczy inaczej.
+
+Moduł widzą tylko role **Wspólnik** i **Administrator** (w środku są wynagrodzenia). Imiona i nazwiska z zakładki
+„Zespół” są przy imporcie zamieniane na „Osoba 1, Osoba 2…”, chyba że zaznaczysz „Zachowaj imiona i nazwiska”.
+
+### Kategorie i budżety
+
+Wszystkie wydatki mają jedną listę kategorii — tę samą w zakładkach Koszty, Budżety, w CSV i w wykonaniu:
+**Biuro i lokal, Oprogramowanie i IT, Samochody, Księgowość/prawnik/doradztwo, Ubezpieczenia, Benefity i wyżywienie,
+Marketing/konkursy/szkolenia, Raty kredytów, Pozostałe**, a do tego **Wynagrodzenia z narzutami, Premie roczne,
+Podwykonawcy branżowi**. Wpływy dzielą się według produktu (dokumentacja projektowa, nadzór autorski, analizy, inne).
+Pozycje arkusza CRM przypisuje do kategorii sam, po nazwie (np. „BMW”, „paliwo” → Samochody).
+
+Zakładka **Finanse → Budżety** pokazuje budżet roku w tych kategoriach:
+
+1. **Plan z danych** — CRM liczy go sam z arkusza (scenariusz bazowy, kasowo: premie w miesiącu wypłaty,
+   raty kredytów jako wydatek, podwykonawcy jako udział w budżecie wpływów).
+2. **Budżet** — jeśli zarząd nie zdecydował inaczej, równa się planowi. Żeby ustalić własną kwotę: przycisk **Zmień**
+   przy kategorii → kwota roczna, rozkład na miesiące (jak w planie albo równo), krótkie uzasadnienie → **Zapisz budżet**.
+   **Przywróć plan** cofa decyzję. Każda zmiana trafia do dziennika (kto, kiedy, kwota przed i po).
+3. **Wykonanie** — po wczytaniu CSV „Wykonanie” z kolumną **Kategoria** (nazwy jak wyżej) tabela pokazuje stan każdej
+   kategorii: ✓ w budżecie, ! do 10% ponad (przy wpływach: poniżej), ✕ ponad budżet, – brak wpisów.
+
+Decyzja zarządu zmienia budżet, nie prognozę gotówki — prognoza liczy się z arkusza. Kwotę, która ma wejść do prognozy,
+dopisz w arkuszu. Budżety kategorii można pobrać jako CSV (przycisk na zakładce Budżety albo w Imporcie).
+
+### Wczytanie budżetu z pliku
+
+1. Otwórz **Finanse → Import i Dysk Google**.
+2. Wybierz plik **.xlsx** w układzie arkusza „Budżet 2027” (zakładki Założenia, Projekty, Zespół). Rok budżetu
+   CRM odczyta z nazwy pliku — sprawdź go i kliknij **Wczytaj plik**.
+3. Import zastępuje dane budżetu tego roku (założenia, projekty, zespół, koszty stałe). Wpisane wykonanie zostaje.
+
+### Pliki CSV (Excel, Google Sheets)
+
+Jeden plik CSV = jedna tabela. Najprościej: w tabeli **Szablony i eksport CSV** kliknij **Pobierz CSV**, popraw plik
+w Excelu i wczytaj go z powrotem (pole „Plik budżetu”, potem wybierz tabelę).
+
+| Tabela | Kolumny |
+| --- | --- |
+| Projekty i płatności | ID; Nazwa projektu; Status (Zrealizowany / W realizacji / Nowy); Produkt; Wartość umowy; Prawdopodobieństwo; Opóźnienie (mies.); Sty … Gru; Znaczniki |
+| Zespół i wynagrodzenia | Stanowisko; Forma (UoP / UoP + UoD / UoD / B2B); Wynagr. / mies.; Od miesiąca; Premia roczna (%); Koszt pracodawcy / mies. |
+| Koszty stałe | Kategoria (nazwa z listy wyżej; pusta albo nieznana — CRM dobierze ją po nazwie pozycji); Pozycja; Kwota / mies.; Znaczniki |
+| Założenia | Parametr; Wartość |
+| Wykonanie (wpływy i wydatki) | Miesiąc; Rodzaj (Wpływ / Wydatek — albo pusty, wtedy kwota ujemna = wydatek); Kategoria (nazwa z listy wyżej; przy wpływach może być też produkt albo nazwa projektu); Kwota; Opis |
+
+- Separator `;`, `,` albo tabulator, przecinek dziesiętny, kwoty mogą mieć spacje i „zł”. Polskie znaki: UTF-8 albo zapis
+  „CSV” z polskiego Excela (Windows-1250) — oba działają.
+- Miesiąc: `3`, `2027-03`, `03.2027` albo `mar`.
+- **Wykonanie** to faktyczne wpływy i wydatki (z banku albo od księgowości). Po wczytaniu Przegląd pokazuje plan
+  kontra rzeczywistość i saldo na koniec roku liczone z faktów.
+
+### Synchronizacja z Dyskiem Google (konfiguracja jednorazowa, ok. 15 minut)
+
+CRM pobiera arkusz z Dysku **tylko do odczytu** — sam, przy otwarciu modułu, nie częściej niż co 60 minut,
+i tylko wtedy, gdy plik się zmienił. Działa w jedną stronę: Dysk → CRM.
+
+1. Wejdź na **console.cloud.google.com** → u góry **Wybierz projekt → Nowy projekt** → nazwa np. `ip-crm` → **Utwórz**.
+2. W wyszukiwarce u góry wpisz **Google Drive API** → **Włącz**.
+3. Menu → **IAM i administracja → Konta usługi** (IAM & Admin → Service Accounts) → **Utwórz konto usługi** →
+   nazwa np. `ip-crm-dysk` → **Gotowe** (ról nie nadawaj).
+4. Kliknij utworzone konto → zakładka **Klucze → Dodaj klucz → Utwórz nowy klucz → JSON** (Keys → Add key →
+   Create new key). Pobierze się plik `.json`. Skopiuj z niego adres z pola `client_email` (kończy się na
+   `iam.gserviceaccount.com`). Jeśli Google odmówi utworzenia klucza z powodu zasad organizacji
+   (`iam.disableServiceAccountKeyCreation`), administrator Google Workspace musi zezwolić na to w tym projekcie.
+5. Zamień klucz na jedną linię. W Terminalu (podmień ścieżkę na swoją):
+   ```bash
+   base64 -i ~/Downloads/nazwa-klucza.json | pbcopy
+   ```
+   Tekst jest teraz w schowku.
+6. **Lokalnie:** otwórz plik `.env` i dopisz na końcu linię (wklej ze schowka między cudzysłowy):
+   ```
+   GOOGLE_SERVICE_ACCOUNT_JSON="wklejony-tekst"
+   ```
+   **Na Renderze:** usługa `ip-crm` → **Environment** → dodaj zmienną `GOOGLE_SERVICE_ACCOUNT_JSON` → wklej →
+   zapisz (Render sam uruchomi usługę ponownie).
+7. Na Dysku Google otwórz arkusz budżetu → **Udostępnij** → wklej adres z kroku 4 → rola **Przeglądający** →
+   odznacz „Powiadom” → **Udostępnij**. (Plik na dysku współdzielonym: administrator Google Workspace może blokować
+   udostępnianie na zewnątrz — wtedy poproś go o wyjątek dla tego adresu.)
+8. Uruchom aplikację ponownie (lokalnie: `Ctrl + C` w Terminalu, potem `npm run dev`; Render robi to sam po zapisaniu).
+9. **Finanse → Import i Dysk Google** → wklej link do arkusza → **Połącz plik** → **Synchronizuj teraz**.
+
+Klucz z kroku 4 to hasło: nie wysyłaj go mailem i nie wrzucaj do repozytorium (plik `.env` jest w `.gitignore`).
+Pobrany plik `.json` po wklejeniu możesz usunąć.
+
+**Uwaga:** `npm run db:seed` i `npm run db:reset` kasują także budżety wczytane do modułu Finanse. Prawdziwego
+budżetu nie wpisuj do danych demo ani do repozytorium — trzymaj go w arkuszu i wczytuj importem.
+
 ## Wdrożenie na Render (docelowo)
 
 Plik `render.yaml` opisuje całość: usługę web i bazę PostgreSQL we Frankfurcie (dane w UE).
@@ -114,8 +207,12 @@ Plik `render.yaml` opisuje całość: usługę web i bazę PostgreSQL we Frankfu
 6. Otwórz adres `https://ip-crm….onrender.com` (widoczny na górze strony usługi), zaloguj się, w **Moim koncie**
    włącz weryfikację dwuetapową, a w **Administracji** załóż konta zespołu (wspólnik, COO, architekci).
    `ADMIN_PASSWORD` można potem usunąć z zakładki **Environment**.
+   Dla synchronizacji budżetu z Dyskiem Google dodaj tam też `GOOGLE_SERVICE_ACCOUNT_JSON` (sekcja „Finanse i Dysk Google”).
 7. **Przed wprowadzeniem prawdziwych danych klientów** wykonaj listę z sekcji „Bezpieczeństwo i RODO” poniżej —
    w tym płatny plan bazy (plan darmowy nie robi kopii zapasowych i Render usuwa taką bazę po 30 dniach).
+   Dotyczy to także budżetu w Finansach (są w nim wynagrodzenia): plik budżetu wczytaj na Render dopiero po zmianie
+   planu bazy — **Finanse → Import i Dysk Google → Wczytaj plik**. Prawdziwy budżet nigdy nie trafia do repozytorium.
+8. Każda kolejna zmiana wypchnięta na GitHub (gałąź `main`) wdraża się sama w 5–10 minut — postęp w **Events**.
 
 Awaryjnie (np. zapomniane hasło administratora): w Render otwórz bazę `ip-crm-db` → **Connect** → skopiuj
 **External Database URL** i uruchom lokalnie:
@@ -167,7 +264,9 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 
 - Integracji z LinkedIn, pocztą i kalendarzem (kroki outreachu i spotkania wpisuje się ręcznie).
 - Powiadomień e-mail — przypomnienia są na pulpicie w „Wymaga uwagi”.
-- Importu klientów z pliku (Excel/CSV) i eksportu raportów (jest tylko eksport danych jednej osoby na żądanie RODO).
+- Importu klientów z pliku (Excel/CSV) i eksportu raportów (jest eksport danych jednej osoby na żądanie RODO
+  i eksport tabel budżetu do CSV w module Finanse).
+- Zapisu z CRM do arkusza na Dysku Google — synchronizacja budżetu działa w jedną stronę (Dysk → CRM).
 - Kopii zapasowych poza planem Render (ELEVATE OS ma skrypt `startup-backup.ts`, którego tu nie przeniesiono).
 
 ## Polecenia
@@ -176,7 +275,7 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 | --- | --- |
 | `npm run dev` | Aplikacja w trybie deweloperskim na http://localhost:3010 |
 | `npm run build` / `npm run start` | Wersja produkcyjna (start najpierw dokłada migracje) |
-| `npm run db:seed` | Czyści bazę i wczytuje dane demo |
+| `npm run db:seed` | Czyści bazę (także budżety w Finansach) i wczytuje dane demo |
 | `npm run db:reset` | Kasuje bazę do zera, zakłada tabele od nowa i wczytuje dane demo |
 | `npm run db:bootstrap` | Zakłada / przywraca konto administratora (zmienne `ADMIN_EMAIL`, `ADMIN_PASSWORD`) |
 | `npm run db:maintenance` | Usuwa stare dane techniczne (próby logowania, dziennik, niedokończone 2FA); uruchamia się też przy każdym starcie |
@@ -195,3 +294,8 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 - `src/server/services/privacy.ts` — anonimizacja, eksport, sprzeciw, lista wykluczeń, przegląd retencji
 - `src/server/services/password.ts`, `totp.ts`, `twoFactor.ts`, `crypto.ts` — hasła, 2FA, szyfrowanie sekretów
 - `src/server/api.ts` — bramka API (logowanie, uprawnienia, CSRF, limit rozmiaru zapytań)
+- `src/lib/finance/model.ts` — model budżetu (wpływy, koszty, saldo, scenariusze); `insights.ts` — najważniejsze punkty,
+  predykcja i kontrola danych; `budgets.ts` — budżety kategorii (plan z danych, decyzje zarządu, wykonanie);
+  `dict.ts` — słowniki, w tym lista kategorii i reguły przypisania pozycji do kategorii
+- `src/server/finance/` — odczyt .xlsx bez zewnętrznej biblioteki (`xlsx.ts`, `workbook.ts`), CSV (`csv.ts`),
+  zapis do bazy (`store.ts`), Dysk Google (`drive.ts`), synchronizacja i widok (`service.ts`)

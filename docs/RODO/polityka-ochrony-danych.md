@@ -35,8 +35,8 @@ Krótkie zasady dla wszystkich, którzy pracują w IP CRM. Wersja robocza do zat
 | Rola | Dostęp do danych osobowych |
 |---|---|
 | Administrator | Wszystko; konta użytkowników; reset 2FA; anonimizacja kont |
-| Wspólnik | Sprzedaż, KPI, panel RODO; usuwanie danych osób (anonimizacja) |
-| COO | Sprzedaż, KPI, panel RODO; eksport i rejestr żądań — **bez usuwania** |
+| Wspólnik | Sprzedaż, KPI, panel RODO, budżet i wynagrodzenia zespołu (moduł Finanse); usuwanie danych osób (anonimizacja) |
+| COO | Sprzedaż, KPI, panel RODO; eksport i rejestr żądań — **bez usuwania**; bez modułu Finanse |
 | Architekt | Swoje szanse, aktywności i odbiory; widzi osoby kontaktowe, nie widzi kwot ani panelu RODO |
 
 Weryfikacja dwuetapowa jest **obowiązkowa** dla administratora i wspólników, **zalecana** dla pozostałych.
