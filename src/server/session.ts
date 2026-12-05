@@ -14,8 +14,8 @@ export type CurrentUser = {
 };
 
 /**
- * Uprawnienia czytane świeżo z bazy przy każdym żądaniu — dezaktywacja konta
- * lub zmiana roli działa natychmiast, bez czekania na wygaśnięcie sesji.
+ * Uprawnienia czytane świeżo z bazy przy każdym żądaniu — dezaktywacja konta,
+ * zmiana roli albo hasła działa natychmiast, bez czekania na wygaśnięcie sesji.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
@@ -24,9 +24,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, email: true, fullName: true, role: true, isActive: true, position: true },
+    select: { id: true, email: true, fullName: true, role: true, isActive: true, position: true, sessionVersion: true },
   });
   if (!user || !user.isActive) return null;
+  // Zmiana hasła, dezaktywacja albo „wyloguj wszędzie” podbija wersję — stare tokeny
+  // przestają działać od razu, mimo że JWT formalnie jest jeszcze ważny.
+  if ((session.user.sv ?? 0) !== user.sessionVersion) return null;
 
   return {
     id: user.id,

@@ -16,9 +16,18 @@ export const PATCH = withAuth("sources", async (user, req, ctx: IdContext) => {
   const input = await parseBody(req, outreachPatchSchema);
   const seq = await prisma.outreachSequence.findUnique({
     where: { id },
-    include: { contact: { select: { id: true, fullName: true, clientId: true, newsletter: true, client: { select: { name: true } } } } },
+    include: {
+      contact: {
+        select: { id: true, fullName: true, clientId: true, newsletter: true, objectedAt: true, anonymizedAt: true, client: { select: { name: true } } },
+      },
+    },
   });
   if (!seq) throw new ApiError(404, "Nie znaleziono sekwencji");
+  // Po sprzeciwie wolno już tylko zamknąć sekwencję odmową.
+  const blocked = seq.contact.objectedAt || seq.contact.anonymizedAt;
+  if (blocked && !(input.outcome === "ODMOWA" && Object.keys(input).length === 1)) {
+    throw new ApiError(409, "Ta osoba wniosła sprzeciw albo jej dane usunięto — sekwencję można tylko zamknąć");
+  }
 
   for (const key of ["acceptedAt", "valueSentAt", "proposalSentAt", "finalFollowUpAt"] as const) {
     const v = input[key];

@@ -6,21 +6,25 @@ import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
 import {
   CLIENT_STATUS_LABEL,
+  DATA_SOURCE_LABEL,
   DECISION_ROLE_LABEL,
   LEAD_SOURCE_LABEL,
   NEWSLETTER_STATUS_LABEL,
   ORG_TYPE_LABEL,
   PATH_LABEL,
   REFERENCE_STATUS_LABEL,
+  RETENTION,
   SEGMENT_DESC,
   SEGMENT_LABEL,
   SEGMENT_PRIORITY,
   STAGE_LABEL,
   isTerminalStage,
   labelOf,
+  lcFirst,
   type Segment,
 } from "@/lib/domain";
 import { formatDate, formatMoney, toDateInput } from "@/lib/format";
+import { canErasePersonalData, canRead } from "@/lib/rbac";
 import { activityFields, clientFields, contactFields, handoverFields, opportunityFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
@@ -55,6 +59,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   if (!client) notFound();
 
   const salesWriter = canWriteSales(user.role);
+  const privacyAccess = canRead(user.role, "privacy");
+  const canErase = canErasePersonalData(user.role);
+  const informDeadline = Date.now() - RETENTION.informDays * 86_400_000;
   const financial = canSeeFinancials(user.role);
   const segment = client.segment as Segment;
   const open = client.opportunities.filter((o) => !isTerminalStage(o.stage));
@@ -131,7 +138,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   trigger="+ Osoba"
                   triggerSize="sm"
                   fields={[...contactFields(), { name: "clientId", type: "hidden" }]}
-                  initial={{ clientId: client.id, decisionRole: "DECYDENT", newsletter: "BRAK" }}
+                  initial={{ clientId: client.id, decisionRole: "DECYDENT", newsletter: "BRAK", legalBasis: "UZASADNIONY_INTERES" }}
                   url="/api/contacts"
                   successMessage="Dodano"
                 />
@@ -146,10 +153,20 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 {client.contacts.map((c) => (
                   <li key={c.id} className={`flex flex-wrap items-start justify-between gap-3 px-5 py-3 ${c.isActive ? "" : "opacity-55"}`}>
                     <div className="min-w-0">
-                      <p className="text-[13.5px] font-semibold">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-semibold">
                         {c.fullName}
-                        {c.isPrimary && <span className="ml-2 rounded-[2px] bg-accent px-1 text-[10.5px] font-semibold">główny</span>}
-                        {!c.isActive && <span className="ml-2 text-[11px] text-muted">nieaktywny</span>}
+                        {c.isPrimary && <span className="rounded-[2px] bg-accent px-1 text-[10.5px] font-semibold">główny</span>}
+                        {!c.isActive && !c.anonymizedAt && <span className="text-[11px] font-normal text-muted">nieaktywny</span>}
+                        {c.objectedAt && (
+                          <Pill tone="crit" title={`Sprzeciw od ${formatDate(c.objectedAt)} — nie kontaktujemy się marketingowo`}>
+                            ✕ sprzeciw
+                          </Pill>
+                        )}
+                        {!c.anonymizedAt && !c.informedAt && c.createdAt.getTime() < informDeadline && (
+                          <Pill tone="warn" title="Ponad 30 dni bez klauzuli informacyjnej (art. 14 RODO)">
+                            ! brak klauzuli
+                          </Pill>
+                        )}
                       </p>
                       <p className="text-[12px] text-ink-soft">
                         {[c.position, labelOf(DECISION_ROLE_LABEL, c.decisionRole)].filter(Boolean).join(" · ")}
@@ -162,12 +179,24 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                             LinkedIn ↗
                           </a>
                         )}
-                        <span>Newsletter: {labelOf(NEWSLETTER_STATUS_LABEL, c.newsletter)}</span>
+                        {!c.anonymizedAt && <span>Newsletter: {labelOf(NEWSLETTER_STATUS_LABEL, c.newsletter)}</span>}
                         {c.lastContactAt && <span>kontakt {formatDate(c.lastContactAt)}</span>}
+                        {c.anonymizedAt && <span>dane usunięte {formatDate(c.anonymizedAt)}</span>}
                       </p>
+                      {!c.anonymizedAt && (c.dataSource || c.informedAt) && (
+                        <p className="mt-0.5 text-[11.5px] text-muted">
+                          RODO:{" "}
+                          {[
+                            c.dataSource && `źródło — ${lcFirst(labelOf(DATA_SOURCE_LABEL, c.dataSource))}`,
+                            c.informedAt && `klauzula ${formatDate(c.informedAt)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
                     </div>
-                    {salesWriter && (
-                      <div className="flex gap-1">
+                    {salesWriter && !c.anonymizedAt && (
+                      <div className="flex flex-wrap gap-1">
                         <FormDialog
                           title="Edycja osoby"
                           trigger="Edytuj"
@@ -185,6 +214,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                             newsletter: c.newsletter,
                             newsletterConsentSource: c.newsletterConsentSource ?? "",
                             notes: c.notes ?? "",
+                            legalBasis: c.legalBasis,
+                            dataSource: c.dataSource ?? "",
+                            informedAt: toDateInput(c.informedAt),
+                            objected: !!c.objectedAt,
                           }}
                           url={`/api/contacts/${c.id}`}
                           method="PATCH"
@@ -199,6 +232,28 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                         >
                           {c.isActive ? "Dezaktywuj" : "Przywróć"}
                         </ActionButton>
+                        {privacyAccess && (
+                          <a
+                            href={`/api/contacts/${c.id}/export`}
+                            download
+                            className="btn btn-ghost btn-sm"
+                            title="Kopia danych osoby (art. 15 i 20 RODO) — plik JSON"
+                          >
+                            Eksport
+                          </a>
+                        )}
+                        {canErase && (
+                          <ActionButton
+                            url={`/api/contacts/${c.id}/anonymize`}
+                            method="POST"
+                            variant="ghost"
+                            confirm={`Usunąć dane osoby ${c.fullName}? Imię, kontakt i notatki zostaną trwale zastąpione znacznikami, a adres e-mail trafi na listę wykluczeń. Tej operacji nie można cofnąć.`}
+                            success="Dane osoby usunięte"
+                            title="Usunięcie danych (art. 17 RODO) — anonimizacja"
+                          >
+                            Usuń dane
+                          </ActionButton>
+                        )}
                       </div>
                     )}
                   </li>

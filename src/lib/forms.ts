@@ -4,14 +4,19 @@ import {
   ANNOUNCEMENT_SOURCE_LABEL,
   CLIENT_STATUS_LABEL,
   CONSENT_SOURCE_LABEL,
+  DATA_SOURCE_LABEL,
   DECISION_ROLE_LABEL,
   EVENT_STATUS_LABEL,
   LEAD_SOURCE_LABEL,
+  LEGAL_BASIS_LABEL,
   NEWSLETTER_ISSUE_STATUS_LABEL,
   NEWSLETTER_STATUS_LABEL,
   ORG_TYPE_LABEL,
   PARTNER_TYPE_LABEL,
   PATH_LABEL,
+  PRIVACY_REQUEST_CHANNEL_LABEL,
+  PRIVACY_REQUEST_KIND_LABEL,
+  PRIVACY_REQUEST_STATUS_LABEL,
   PROCEDURE_LABEL,
   PROJECT_TYPE_LABEL,
   PUBLICATION_CHANNEL_LABEL,
@@ -78,7 +83,48 @@ export function contactFields(): FieldSpec[] {
     { type: "section", label: "Newsletter — tylko ze zgodą" },
     { name: "newsletter", label: "Status", type: "select", options: optionsOf(NEWSLETTER_STATUS_LABEL), required: true, half: true },
     { name: "newsletterConsentSource", label: "Skąd zgoda", type: "select", options: optionsOf(CONSENT_SOURCE_LABEL), half: true },
-    { name: "notes", label: "Notatki", type: "textarea" },
+    {
+      name: "notes",
+      label: "Notatki",
+      type: "textarea",
+      hint: "Tylko fakty biznesowe. Bez zdrowia, poglądów, życia prywatnego — to dane szczególne (art. 9 RODO).",
+    },
+    ...privacyFields(),
+    {
+      name: "legalBasis",
+      label: "Podstawa przetwarzania",
+      type: "select",
+      options: optionsOf(LEGAL_BASIS_LABEL),
+      hint: "Kontakt biznesowy: uzasadniony interes. Osoba po stronie klienta z umową: umowa.",
+    },
+    {
+      name: "objected",
+      label: "Sprzeciw wobec kontaktu marketingowego",
+      type: "checkbox",
+      hint: "Osoba poprosiła, żeby się z nią nie kontaktować. Zablokuje outreach i newsletter, adres trafi na listę wykluczeń.",
+    },
+  ];
+}
+
+/** Pola RODO wspólne dla osób kontaktowych i partnerów polecających. */
+function privacyFields(): FieldSpec[] {
+  return [
+    { type: "section", label: "Ochrona danych (RODO)" },
+    {
+      name: "dataSource",
+      label: "Skąd mamy dane",
+      type: "select",
+      options: optionsOf(DATA_SOURCE_LABEL),
+      half: true,
+      hint: "Osoba ma prawo wiedzieć (art. 14).",
+    },
+    {
+      name: "informedAt",
+      label: "Klauzula informacyjna przekazana",
+      type: "date",
+      half: true,
+      hint: "Najpóźniej przy pierwszym kontakcie.",
+    },
   ];
 }
 
@@ -173,6 +219,7 @@ export function partnerFields(opts: Pick<FormOptions, "users">): FieldSpec[] {
     { name: "phone", label: "Telefon", type: "text", half: true },
     { name: "ownerId", label: "Opiekun relacji", type: "select", options: opts.users, half: true },
     { name: "notes", label: "Notatki", type: "textarea" },
+    ...privacyFields(),
   ];
 }
 
@@ -264,10 +311,47 @@ export function userFields(withPassword: boolean): FieldSpec[] {
     { name: "position", label: "Funkcja", type: "text", half: true, placeholder: "np. Wspólnik ds. komercji" },
     {
       name: "password",
-      label: withPassword ? "Hasło (min. 10 znaków)" : "Nowe hasło (opcjonalnie)",
-      type: "text",
+      label: withPassword ? "Hasło startowe (min. 12 znaków)" : "Nowe hasło (opcjonalnie)",
+      type: "password",
+      autoComplete: "new-password",
       required: withPassword,
+      hint: withPassword
+        ? "Przekaż osobie inną drogą niż e-mail z loginem i poproś o zmianę w „Moje konto”."
+        : "Nowe hasło wyloguje osobę ze wszystkich urządzeń.",
     },
+  ];
+}
+
+export function privacyRequestFields(opts: Pick<FormOptions, "contacts" | "partners">): FieldSpec[] {
+  return [
+    { name: "kind", label: "Czego dotyczy żądanie", type: "select", options: optionsOf(PRIVACY_REQUEST_KIND_LABEL), required: true },
+    { name: "requesterName", label: "Kto zgłasza", type: "text", required: true, half: true },
+    { name: "requesterEmail", label: "E-mail zgłaszającego", type: "email", half: true },
+    { name: "channel", label: "Kanał", type: "select", options: optionsOf(PRIVACY_REQUEST_CHANNEL_LABEL), required: true, half: true },
+    { name: "receivedAt", label: "Data wpływu", type: "date", required: true, half: true, hint: "Od niej liczy się miesiąc na odpowiedź." },
+    { name: "contactId", label: "Osoba w CRM", type: "select", options: opts.contacts, half: true, emptyLabel: "— nie dotyczy —" },
+    { name: "partnerId", label: "Partner polecający", type: "select", options: opts.partners, half: true, emptyLabel: "— nie dotyczy —" },
+    { name: "notes", label: "Notatki", type: "textarea", hint: "Np. jak potwierdzono tożsamość zgłaszającego." },
+  ];
+}
+
+export function privacyRequestEditFields(): FieldSpec[] {
+  return [
+    { name: "status", label: "Status", type: "select", options: optionsOf(PRIVACY_REQUEST_STATUS_LABEL), required: true, half: true },
+    {
+      name: "extendedUntil",
+      label: "Przedłużony termin",
+      type: "date",
+      half: true,
+      hint: "Najwyżej +2 miesiące; zawiadom osobę w ciągu miesiąca.",
+    },
+    {
+      name: "resolution",
+      label: "Odpowiedź / co zrobiono",
+      type: "textarea",
+      hint: "Wymagane przy zamknięciu. Przy odmowie: uzasadnienie i pouczenie o skardze do Prezesa UODO.",
+    },
+    { name: "notes", label: "Notatki", type: "textarea" },
   ];
 }
 

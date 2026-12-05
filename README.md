@@ -22,7 +22,9 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | ↳ Konferencje | 4–6 wydarzeń, wystąpienia, ≥ 3 spotkania na wydarzenie, follow-up w 48 h | slajd 8 |
 | **KPI i cele** | 8 tygodni rytmu tygodniowego, lejek, czynniki wygranych/przegranych, cele źródeł; zarząd może zmienić cele | slajdy 11, 12 |
 | **Czas sprzedaży** | Budżet 12 h tygodniowo (4 / 3 / 2,5 / 1 / 1 / 0,5) i wpisy czasu | slajd 9 |
-| **Administracja** | Konta, role, dezaktywacja, dziennik zmian | — |
+| **Ochrona danych** | Rejestr żądań RODO z terminem liczonym automatycznie, klauzula informacyjna do skopiowania, sprzeciwy, przegląd okresów przechowywania, lista wykluczeń, sprzątanie danych technicznych | — |
+| **Moje konto** | Zmiana hasła, weryfikacja dwuetapowa (aplikacja + kody zapasowe), ostatnie logowania, wylogowanie ze wszystkich urządzeń, eksport własnych danych | — |
+| **Administracja** | Konta, role, dezaktywacja, reset 2FA, anonimizacja kont, dziennik zmian | — |
 
 ## Uruchomienie lokalne (krok po kroku)
 
@@ -92,6 +94,9 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
 - **Dezaktywacja zamiast usuwania** kont, osób i partnerów. Ostatnie konto administratora jest chronione.
 - **Czas polski.** Tygodnie poniedziałek–niedziela i godziny spotkań w strefie Europe/Warsaw, także na serwerze w UTC.
 - **Kwoty tylko dla wspólnika, COO i administratora** — architekt ich nie widzi ani nie nadpisuje.
+- **Sprzeciw blokuje kontakt.** Osoby ze sprzeciwem nie da się dodać do outreachu ani newslettera, a jej adres trafia
+  na listę wykluczeń (jako skrót, nie jawnie) — nie da się jej dodać ponownie.
+- **„Usuń dane” to anonimizacja.** Dane osoby znikają nieodwracalnie, statystyki sprzedaży zostają.
 
 ## Wdrożenie na Render (docelowo)
 
@@ -101,23 +106,52 @@ Plik `render.yaml` opisuje całość: usługę web i bazę PostgreSQL we Frankfu
 2. Zaloguj się na **dashboard.render.com** kontem GitHub i daj Renderowi dostęp do repozytorium `ip_crm`.
 3. **New → Blueprint** → wybierz `ip_crm` → podaj nazwę Blueprintu (np. `ip-crm`).
 4. Render pokaże bazę `ip-crm-db` i usługę `ip-crm` oraz poprosi o trzy wartości — dane pierwszego administratora:
-   `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (minimum 10 znaków). Wpisz je i kliknij **Deploy Blueprint**.
+   `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (minimum 12 znaków; hasło nie może zawierać e-maila ani imienia
+   i nazwiska). Wpisz je i kliknij **Deploy Blueprint**.
    `AUTH_SECRET` Render generuje sam, adres bazy podpina sam.
 5. Pierwsze wdrożenie trwa 5–10 minut. Konto administratora powstaje przy starcie, **tylko** gdy baza nie ma jeszcze
    żadnego konta — restart nie nadpisze hasła zmienionego później w aplikacji.
-6. Otwórz adres `https://ip-crm….onrender.com` (widoczny na górze strony usługi), zaloguj się i w **Administracji**
-   załóż konta zespołu (wspólnik, COO, architekci). `ADMIN_PASSWORD` można potem usunąć z zakładki **Environment**.
-7. **Przed wprowadzeniem prawdziwych danych klientów** zmień w `render.yaml` plan bazy z `free` na `starter`
-   (plan darmowy nie robi kopii zapasowych i Render usuwa taką bazę po 30 dniach), a usługi web — na płatny,
-   żeby nie usypiała się po 15 minutach bezczynności.
+6. Otwórz adres `https://ip-crm….onrender.com` (widoczny na górze strony usługi), zaloguj się, w **Moim koncie**
+   włącz weryfikację dwuetapową, a w **Administracji** załóż konta zespołu (wspólnik, COO, architekci).
+   `ADMIN_PASSWORD` można potem usunąć z zakładki **Environment**.
+7. **Przed wprowadzeniem prawdziwych danych klientów** wykonaj listę z sekcji „Bezpieczeństwo i RODO” poniżej —
+   w tym płatny plan bazy (plan darmowy nie robi kopii zapasowych i Render usuwa taką bazę po 30 dniach).
 
 Awaryjnie (np. zapomniane hasło administratora): w Render otwórz bazę `ip-crm-db` → **Connect** → skopiuj
 **External Database URL** i uruchom lokalnie:
 ```bash
-DATABASE_URL='skopiowany-adres' ADMIN_EMAIL='twoj@email.pl' ADMIN_PASSWORD='min-10-znakow' npm run db:bootstrap
+DATABASE_URL='skopiowany-adres' ADMIN_EMAIL='twoj@email.pl' ADMIN_PASSWORD='nowe-haslo-min-12-znakow' npm run db:bootstrap
 ```
+Skrypt ustawia nowe hasło, wylogowuje to konto ze wszystkich urządzeń i wyłącza mu weryfikację dwuetapową
+(np. po zgubieniu telefonu) — po zalogowaniu włącz ją ponownie.
 
 Na produkcji **nie uruchamiaj** `npm run db:seed` — czyści bazę (skrypt odmówi pracy, chyba że ustawisz `ALLOW_DEMO_SEED=1`).
+
+## Bezpieczeństwo i RODO
+
+Pełny raport: [`docs/AUDYT-BEZPIECZENSTWA-I-RODO.md`](docs/AUDYT-BEZPIECZENSTWA-I-RODO.md). Dokumenty do zatwierdzenia
+przez pracownię: [`docs/RODO/`](docs/RODO/) — rejestr czynności przetwarzania, polityka ochrony danych (z procedurą
+naruszeń), test równowagi interesów dla outreachu, wzory klauzul i odpowiedzi na żądania.
+
+**Przed wprowadzeniem prawdziwych danych (obowiązkowo):**
+
+1. **Płatny plan bazy na Render** — w panelu Render (baza `ip-crm-db` → plan) albo w `render.yaml`
+   (`plan: free` → np. `basic-256mb`). Usługę web też warto przenieść na płatny plan.
+2. **Umowa powierzenia z Render** (Data Processing Addendum) — zaakceptować i zachować kopię.
+3. **NIP i KRS spółki** — wpisać w `src/lib/company.ts` (pola `nip` i `krs`), zapisać i wypchnąć zmianę na GitHub.
+   Pojawią się na stronie `/rodo` i w klauzuli. Do tego czasu panel „Ochrona danych” przypomina o tym administratorowi.
+4. **Weryfikacja dwuetapowa** dla administratora i wspólników (Moje konto → „Włącz weryfikację dwuetapową”;
+   potrzebna aplikacja w telefonie: Google Authenticator, Microsoft Authenticator albo 1Password).
+
+**Co zabezpiecza system:** hasła min. 12 znaków bez popularnych i bez imienia/e-maila; weryfikacja dwuetapowa; blokada
+zgadywania haseł; sesja 12 h, unieważniana po zmianie hasła i dezaktywacji; ochrona przed CSRF, clickjackingiem
+i przekierowaniami; nagłówki bezpieczeństwa (CSP, HSTS); dziennik każdej zmiany, eksportu i anonimizacji;
+dane w UE (Frankfurt). Lokalnie aplikacja nasłuchuje tylko na tym komputerze (127.0.0.1).
+
+**Co obsługuje dla RODO:** publiczna strona `/rodo` z pełną klauzulą (art. 13/14); podstawa prawna, źródło danych
+i data przekazania klauzuli przy każdej osobie; sprzeciw z blokadą kontaktu; rejestr żądań z terminem miesiąca;
+eksport danych osoby (art. 15 i 20) z wymaganymi informacjami; anonimizacja osób, partnerów i kont; przegląd
+okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dziennika po 24 miesiącach.
 
 ## Do decyzji zarządu
 
@@ -133,7 +167,7 @@ Na produkcji **nie uruchamiaj** `npm run db:seed` — czyści bazę (skrypt odm�
 
 - Integracji z LinkedIn, pocztą i kalendarzem (kroki outreachu i spotkania wpisuje się ręcznie).
 - Powiadomień e-mail — przypomnienia są na pulpicie w „Wymaga uwagi”.
-- Importu klientów z pliku (Excel/CSV) i eksportu raportów.
+- Importu klientów z pliku (Excel/CSV) i eksportu raportów (jest tylko eksport danych jednej osoby na żądanie RODO).
 - Kopii zapasowych poza planem Render (ELEVATE OS ma skrypt `startup-backup.ts`, którego tu nie przeniesiono).
 
 ## Polecenia
@@ -145,6 +179,7 @@ Na produkcji **nie uruchamiaj** `npm run db:seed` — czyści bazę (skrypt odm�
 | `npm run db:seed` | Czyści bazę i wczytuje dane demo |
 | `npm run db:reset` | Kasuje bazę do zera, zakłada tabele od nowa i wczytuje dane demo |
 | `npm run db:bootstrap` | Zakłada / przywraca konto administratora (zmienne `ADMIN_EMAIL`, `ADMIN_PASSWORD`) |
+| `npm run db:maintenance` | Usuwa stare dane techniczne (próby logowania, dziennik, niedokończone 2FA); uruchamia się też przy każdym starcie |
 | `npm run typecheck`, `npm run lint` | Kontrola kodu |
 
 ## Gdzie co jest w kodzie
@@ -156,3 +191,7 @@ Na produkcji **nie uruchamiaj** `npm run db:seed` — czyści bazę (skrypt odm�
 - `src/lib/rbac.ts`, `src/server/access.ts`, `src/lib/redact.ts` — trzy warstwy uprawnień (moduł, rekord, pola)
 - `prisma/schema.prisma`, `prisma/migrations/0_init/migration.sql` — model danych i ograniczenia CHECK
 - `src/app/globals.css` — warstwa wizualna IP
+- `src/lib/company.ts` — dane spółki do klauzul (NIP, KRS); `src/app/(public)/rodo/page.tsx` — publiczna klauzula
+- `src/server/services/privacy.ts` — anonimizacja, eksport, sprzeciw, lista wykluczeń, przegląd retencji
+- `src/server/services/password.ts`, `totp.ts`, `twoFactor.ts`, `crypto.ts` — hasła, 2FA, szyfrowanie sekretów
+- `src/server/api.ts` — bramka API (logowanie, uprawnienia, CSRF, limit rozmiaru zapytań)

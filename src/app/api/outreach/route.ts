@@ -12,9 +12,18 @@ export const POST = withAuth("sources", async (user, req) => {
   const input = await parseBody(req, outreachCreateSchema);
   const contact = await prisma.contact.findUnique({
     where: { id: input.contactId },
-    select: { clientId: true, outreach: { where: { outcome: "W_TOKU" }, select: { id: true } } },
+    select: {
+      clientId: true,
+      objectedAt: true,
+      anonymizedAt: true,
+      outreach: { where: { outcome: "W_TOKU" }, select: { id: true } },
+    },
   });
   if (!contact) throw new ApiError(422, "Nie znaleziono osoby");
+  // Sprzeciw wobec marketingu bezpośredniego jest bezwzględny (art. 21 ust. 3 RODO).
+  if (contact.objectedAt || contact.anonymizedAt) {
+    throw new ApiError(409, "Ta osoba wniosła sprzeciw albo jej dane usunięto — nie kontaktujemy się z nią");
+  }
   if (contact.outreach.length) throw new ApiError(409, "Ta osoba ma już sekwencję w toku");
 
   const seq = await prisma.outreachSequence.create({

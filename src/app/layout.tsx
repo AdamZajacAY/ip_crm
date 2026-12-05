@@ -13,6 +13,7 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   title: "IP CRM — Inicjatywa Projektowa",
   description: "System sprzedaży Inicjatywy Projektowej: źródła leadów, pipeline, KPI.",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

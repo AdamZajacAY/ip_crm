@@ -10,7 +10,9 @@ export type FieldSpec =
   | {
       name: string;
       label: string;
-      type: "text" | "email" | "url" | "textarea" | "number" | "date" | "time";
+      type: "text" | "email" | "url" | "textarea" | "number" | "date" | "time" | "password";
+      /** np. "current-password" / "new-password" — menedżer haseł wie, co podpowiedzieć */
+      autoComplete?: string;
       required?: boolean;
       placeholder?: string;
       hint?: string;
@@ -335,6 +337,7 @@ export function FormDialogBody({
                   className="field"
                   type={f.type === "number" ? "text" : f.type}
                   inputMode={f.type === "number" ? "decimal" : undefined}
+                  autoComplete={"autoComplete" in f ? f.autoComplete : f.type === "password" ? "new-password" : undefined}
                   required={f.required}
                   placeholder={f.placeholder}
                   value={String(values[f.name] ?? "")}

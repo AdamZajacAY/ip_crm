@@ -9,6 +9,9 @@ import { requireModule } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
+/** Operacje, na które administrator powinien zwrócić uwagę przy przeglądzie dziennika. */
+const SENSITIVE = new Set(["ANONYMIZE", "EXPORT", "2FA_RESET", "2FA_DISABLED", "SUPPRESSION_REMOVED", "RECOVERY_CODE_USED", "LOGOUT_ALL"]);
+
 const ROLE_DESC: Record<Role, string> = {
   ADMIN: "Pełny dostęp i zarządzanie kontami",
   PARTNER: "Sprzedaż, KPI, cele, decyzje zarządu w paśmie 8–11 pkt",
@@ -28,7 +31,7 @@ export default async function AdminPage() {
       <PageHeader
         eyebrow="Administracja"
         title="Użytkownicy i dostęp"
-        description="Konta nie są usuwane — dezaktywacja zachowuje historię. Ostatnie aktywne konto administratora jest chronione."
+        description="Konta nie są usuwane — dezaktywacja zachowuje historię i od razu wylogowuje. Konto byłego pracownika po zakończeniu współpracy można zanonimizować. Ostatnie aktywne konto administratora jest chronione."
         actions={
           <FormDialog
             title="Nowe konto"
@@ -60,6 +63,7 @@ export default async function AdminPage() {
                 <th>Rola</th>
                 <th>Funkcja</th>
                 <th>Ostatnie logowanie</th>
+                <th>2FA</th>
                 <th>Status</th>
                 <th />
               </tr>
@@ -74,8 +78,28 @@ export default async function AdminPage() {
                   <td>{labelOf(ROLE_LABEL, u.role)}</td>
                   <td className="text-ink-soft">{u.position ?? "—"}</td>
                   <td className="text-ink-soft">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}</td>
-                  <td>{u.isActive ? <Pill tone="good">✓ aktywne</Pill> : <Pill tone="outline">nieaktywne</Pill>}</td>
+                  <td>
+                    {u.anonymizedAt ? (
+                      <span className="text-muted">—</span>
+                    ) : u.totpEnabledAt ? (
+                      <Pill tone="good">✓ tak</Pill>
+                    ) : (
+                      <Pill tone={u.role === "ADMIN" || u.role === "PARTNER" ? "warn" : "outline"}>
+                        {u.role === "ADMIN" || u.role === "PARTNER" ? "! nie" : "nie"}
+                      </Pill>
+                    )}
+                  </td>
+                  <td>
+                    {u.anonymizedAt ? (
+                      <Pill tone="outline">zanonimizowane</Pill>
+                    ) : u.isActive ? (
+                      <Pill tone="good">✓ aktywne</Pill>
+                    ) : (
+                      <Pill tone="outline">nieaktywne</Pill>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap text-right">
+                    {!u.anonymizedAt && (
                     <span className="inline-flex gap-1">
                       <FormDialog
                         title={`Edycja: ${u.fullName}`}
@@ -99,7 +123,30 @@ export default async function AdminPage() {
                           {u.isActive ? "Dezaktywuj" : "Przywróć"}
                         </ActionButton>
                       )}
+                      {u.totpEnabledAt && u.id !== user.id && (
+                        <ActionButton
+                          url={`/api/admin/users/${u.id}/reset-2fa`}
+                          method="POST"
+                          variant="ghost"
+                          confirm={`Wyłączyć weryfikację dwuetapową dla ${u.fullName}? Zrób to tylko po potwierdzeniu tożsamości (np. telefonicznie) — osoba zaloguje się samym hasłem i powinna od razu włączyć 2FA ponownie.`}
+                          success="2FA zresetowane"
+                        >
+                          Reset 2FA
+                        </ActionButton>
+                      )}
+                      {!u.isActive && (
+                        <ActionButton
+                          url={`/api/admin/users/${u.id}/anonymize`}
+                          method="POST"
+                          variant="ghost"
+                          confirm={`Zanonimizować konto ${u.fullName}? Imię, e-mail i historia logowań zostaną usunięte, wpisy w CRM zostaną przypisane do „Byłego pracownika”. Nie można cofnąć.`}
+                          success="Konto zanonimizowane"
+                        >
+                          Anonimizuj
+                        </ActionButton>
+                      )}
                     </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -108,13 +155,18 @@ export default async function AdminPage() {
         </div>
       </Card>
 
-      <Card className="mt-6" title="Dziennik zmian" description="Ostatnie 40 zapisów — każdy zapis w CRM zostawia ślad" padded={false}>
+      <Card
+        className="mt-6"
+        title="Dziennik zmian"
+        description="Ostatnie 40 zapisów — każdy zapis w CRM zostawia ślad. Wpisy starsze niż 24 miesiące są usuwane automatycznie."
+        padded={false}
+      >
         <ul className="divide-y divide-line">
           {log.map((l) => (
             <li key={l.id} className="flex flex-wrap gap-x-3 px-5 py-2 text-[12.5px]">
               <span className="w-[150px] shrink-0 tabular-nums text-muted">{formatDateTime(l.createdAt)}</span>
               <span className="font-semibold">{l.user?.fullName ?? "system"}</span>
-              <span>
+              <span className={SENSITIVE.has(l.action) ? "font-semibold text-crit" : ""}>
                 {l.action} · {l.entity}
               </span>
             </li>

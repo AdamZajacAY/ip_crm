@@ -29,6 +29,7 @@ const NAV: NavItem[] = [
   },
   { href: "/kpi", label: "KPI i cele", module: "kpi" },
   { href: "/time", label: "Czas sprzedaży", module: "time" },
+  { href: "/privacy", label: "Ochrona danych", module: "privacy" },
   { href: "/admin", label: "Administracja", module: "admin" },
 ];
 
@@ -97,13 +98,22 @@ export function Sidebar({ user }: { user: { fullName: string; role: Role; positi
           <div className="mt-6 border-t border-rule pt-4">
             <p className="text-[13px] font-semibold">{user.fullName}</p>
             <p className="text-[11.5px] text-muted">{user.position ?? ROLE_LABEL[user.role]}</p>
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className="mt-3 text-[12px] font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
-            >
-              Wyloguj
-            </button>
+            <div className="mt-3 flex gap-4">
+              <Link
+                href="/konto"
+                onClick={() => setOpen(false)}
+                className={`text-[12px] font-semibold underline-offset-2 hover:text-ink hover:underline ${isActive("/konto") ? "text-ink" : "text-muted"}`}
+              >
+                Moje konto
+              </Link>
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: "/login" })}
+                className="text-[12px] font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
+              >
+                Wyloguj
+              </button>
+            </div>
           </div>
         </div>
       </aside>

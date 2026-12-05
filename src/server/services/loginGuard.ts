@@ -5,6 +5,11 @@ const MAX_ATTEMPTS = 5;
 const WINDOW_MINUTES = 15;
 /** Twardy limit na sam e-mail — dziala niezaleznie od tego, z ilu adresow ida proby. */
 const MAX_ATTEMPTS_PER_EMAIL = 20;
+/**
+ * Limit na sam adres IP — chroni przed sprawdzaniem wielu kont z jednego miejsca
+ * (credential stuffing). Dziala tylko, gdy znamy prawdziwy adres (TRUST_PROXY).
+ */
+const MAX_ATTEMPTS_PER_IP = 50;
 
 /**
  * Adres klienta.
@@ -30,12 +35,13 @@ export function clientIp(headers?: Headers | null): string {
 export async function checkLoginRateLimit(email: string, ip: string): Promise<boolean> {
   const since = new Date(Date.now() - WINDOW_MINUTES * 60_000);
 
-  const [failedForPair, failedForEmail] = await Promise.all([
+  const [failedForPair, failedForEmail, failedForIp] = await Promise.all([
     prisma.loginAttempt.count({ where: { email, ip, success: false, createdAt: { gte: since } } }),
     prisma.loginAttempt.count({ where: { email, success: false, createdAt: { gte: since } } }),
+    ip === "unknown" ? 0 : prisma.loginAttempt.count({ where: { ip, success: false, createdAt: { gte: since } } }),
   ]);
 
-  return failedForPair < MAX_ATTEMPTS && failedForEmail < MAX_ATTEMPTS_PER_EMAIL;
+  return failedForPair < MAX_ATTEMPTS && failedForEmail < MAX_ATTEMPTS_PER_EMAIL && failedForIp < MAX_ATTEMPTS_PER_IP;
 }
 
 export async function recordLoginAttempt(email: string, ip: string, success: boolean) {

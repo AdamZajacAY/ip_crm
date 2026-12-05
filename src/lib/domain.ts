@@ -7,6 +7,11 @@
  * (Etap Engineer, grudzień 2026).
  */
 
+/** Etykieta w środku zdania: pierwsza litera mała, skróty (KRS, LinkedIn) bez zmian. */
+export function lcFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 export function labelOf<T extends string>(map: Record<T, string>, value: string | null | undefined): string {
   if (!value) return "—";
   return (map as Record<string, string>)[value] ?? value;
@@ -704,3 +709,105 @@ export const TIME_BUDGET: Record<TimeCategory, number> = {
   KONFERENCJE: 1,
   NEWSLETTER: 0.5,
 };
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  OCHRONA DANYCH (RODO)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Podstawa przetwarzania danych osoby kontaktowej (art. 6 ust. 1 RODO). */
+export const LEGAL_BASES = ["UZASADNIONY_INTERES", "ZGODA", "UMOWA"] as const;
+export type LegalBasis = (typeof LEGAL_BASES)[number];
+export const LEGAL_BASIS_LABEL: Record<LegalBasis, string> = {
+  UZASADNIONY_INTERES: "Uzasadniony interes — kontakt biznesowy (lit. f)",
+  ZGODA: "Zgoda osoby (lit. a)",
+  UMOWA: "Umowa / działania przed jej zawarciem (lit. b)",
+};
+
+/** Skąd mamy dane — art. 14 ust. 2 lit. f wymaga podania źródła osobie, której dotyczą. */
+export const DATA_SOURCES = [
+  "OD_OSOBY",
+  "STRONA_WWW",
+  "LINKEDIN",
+  "REJESTR_PUBLICZNY",
+  "REKOMENDACJA",
+  "KONFERENCJA",
+  "INNE",
+] as const;
+export type DataSource = (typeof DATA_SOURCES)[number];
+export const DATA_SOURCE_LABEL: Record<DataSource, string> = {
+  OD_OSOBY: "Bezpośrednio od osoby",
+  STRONA_WWW: "Strona internetowa organizacji",
+  LINKEDIN: "Profil LinkedIn",
+  REJESTR_PUBLICZNY: "Rejestr publiczny (KRS, BIP)",
+  REKOMENDACJA: "Polecenie",
+  KONFERENCJA: "Konferencja / wydarzenie",
+  INNE: "Inne",
+};
+
+export const PRIVACY_REQUEST_KINDS = [
+  "DOSTEP",
+  "SPROSTOWANIE",
+  "USUNIECIE",
+  "OGRANICZENIE",
+  "SPRZECIW",
+  "PRZENOSZENIE",
+  "COFNIECIE_ZGODY",
+] as const;
+export type PrivacyRequestKind = (typeof PRIVACY_REQUEST_KINDS)[number];
+export const PRIVACY_REQUEST_KIND_LABEL: Record<PrivacyRequestKind, string> = {
+  DOSTEP: "Dostęp do danych (art. 15)",
+  SPROSTOWANIE: "Sprostowanie (art. 16)",
+  USUNIECIE: "Usunięcie (art. 17)",
+  OGRANICZENIE: "Ograniczenie przetwarzania (art. 18)",
+  SPRZECIW: "Sprzeciw (art. 21)",
+  PRZENOSZENIE: "Przeniesienie danych (art. 20)",
+  COFNIECIE_ZGODY: "Cofnięcie zgody (art. 7 ust. 3)",
+};
+/** Co zrobić w CRM przy danym żądaniu — podpowiedź w rejestrze. */
+export const PRIVACY_REQUEST_KIND_HINT: Record<PrivacyRequestKind, string> = {
+  DOSTEP: "Pobierz eksport danych osoby i wyślij go razem z informacją z art. 15.",
+  SPROSTOWANIE: "Popraw dane w karcie osoby.",
+  USUNIECIE: "Zanonimizuj osobę. Adres trafi na listę wykluczeń.",
+  OGRANICZENIE: "Dezaktywuj osobę i nie kontaktuj się z nią do czasu wyjaśnienia.",
+  SPRZECIW: "Zaznacz sprzeciw w karcie osoby — zablokuje outreach i newsletter.",
+  PRZENOSZENIE: "Pobierz eksport danych osoby (JSON) i przekaż go osobie.",
+  COFNIECIE_ZGODY: "Zmień status newslettera na „Wypisany”.",
+};
+
+export const PRIVACY_REQUEST_STATUSES = ["NOWE", "W_TOKU", "ZREALIZOWANE", "ODRZUCONE"] as const;
+export type PrivacyRequestStatus = (typeof PRIVACY_REQUEST_STATUSES)[number];
+export const PRIVACY_REQUEST_STATUS_LABEL: Record<PrivacyRequestStatus, string> = {
+  NOWE: "Nowe",
+  W_TOKU: "W toku",
+  ZREALIZOWANE: "Zrealizowane",
+  ODRZUCONE: "Odrzucone (z uzasadnieniem)",
+};
+
+export const PRIVACY_REQUEST_CHANNELS = ["EMAIL", "TELEFON", "PISMO", "OSOBISCIE", "INNE"] as const;
+export const PRIVACY_REQUEST_CHANNEL_LABEL: Record<(typeof PRIVACY_REQUEST_CHANNELS)[number], string> = {
+  EMAIL: "E-mail",
+  TELEFON: "Telefon",
+  PISMO: "Pismo",
+  OSOBISCIE: "Osobiście",
+  INNE: "Inne",
+};
+
+/**
+ * Okresy przechowywania (art. 5 ust. 1 lit. e). System nie kasuje danych kontaktów sam —
+ * wskazuje osoby do przeglądu, decyzję podejmuje człowiek. Automatycznie czyszczone są
+ * wyłącznie dane techniczne: próby logowania i dziennik audytu.
+ */
+export const RETENTION = {
+  /** Osoba u potencjalnego klienta: od ostatniego kontaktu */
+  prospectContactMonths: 24,
+  /** Osoba u klienta z umową: od ostatniego kontaktu (przedawnienie roszczeń + rękojmia) */
+  clientContactMonths: 72,
+  /** Partner polecający bez kontaktu */
+  partnerMonths: 24,
+  /** Informacja z art. 14 — najpóźniej miesiąc od pozyskania danych */
+  informDays: 30,
+  /** Próby logowania (e-mail, adres IP) */
+  loginAttemptDays: 30,
+  /** Dziennik audytu */
+  auditLogMonths: 24,
+} as const;

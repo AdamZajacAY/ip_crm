@@ -12,7 +12,9 @@ export const authConfig = {
     jwt({ token, user }) {
       if (user) {
         token.uid = user.id as string;
-        token.role = (user as { role?: string }).role ?? "ARCHITEKT";
+        token.role = user.role ?? "ARCHITEKT";
+        // Wersja sesji z chwili logowania — porównywana z bazą przy każdym żądaniu.
+        token.sv = Number((user as { sessionVersion?: number }).sessionVersion ?? 0);
       }
       return token;
     },
@@ -20,6 +22,7 @@ export const authConfig = {
       if (session.user) {
         session.user.id = token.uid as string;
         session.user.role = token.role as string;
+        session.user.sv = Number(token.sv ?? 0);
       }
       return session;
     },

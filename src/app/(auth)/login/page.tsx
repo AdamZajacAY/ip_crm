@@ -1,10 +1,17 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/LoginForm";
 import { LogoMark } from "@/components/ui/Logo";
+import { getCurrentUser } from "@/server/session";
 
 export const metadata = { title: "Logowanie — IP CRM" };
+export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Ważna sesja (sprawdzona w bazie, nie tylko JWT) — od razu do pulpitu.
+  if (await getCurrentUser()) redirect("/dashboard");
+
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <section className="hidden flex-col justify-between border-r border-rule px-14 py-12 lg:flex">
@@ -53,6 +60,12 @@ export default function LoginPage() {
           <Suspense>
             <LoginForm />
           </Suspense>
+          <p className="mt-8 border-t border-line pt-4 text-[11.5px] leading-relaxed text-muted">
+            System używa wyłącznie niezbędnych plików cookie (sesja logowania). Logowania są zapisywane w celu ochrony kont.{" "}
+            <Link href="/rodo" className="link">
+              Informacja o przetwarzaniu danych
+            </Link>
+          </p>
         </div>
       </section>
     </main>

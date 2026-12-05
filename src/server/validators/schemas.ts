@@ -4,11 +4,13 @@ import {
   ANNOUNCEMENT_SOURCES,
   CLIENT_STATUSES,
   CONSENT_SOURCES,
+  DATA_SOURCES,
   DECISION_ROLES,
   EVENT_STATUSES,
   FORMAL_STAGES,
   GATE_CRITERIA,
   LEAD_SOURCES,
+  LEGAL_BASES,
   LOSS_FACTORS,
   NEWSLETTER_ISSUE_STATUSES,
   NEWSLETTER_STATUSES,
@@ -16,6 +18,9 @@ import {
   OUTREACH_OUTCOMES,
   PARTNER_TYPES,
   PATHS,
+  PRIVACY_REQUEST_CHANNELS,
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATUSES,
   PROCEDURES,
   PROJECT_TYPES,
   PROPOSAL_TYPES,
@@ -84,8 +89,9 @@ const optEmail = z
   .union([z.email("Nieprawidłowy e-mail"), z.null(), z.literal("")])
   .optional()
   .transform((v) => (v === "" ? null : v));
+/** Tylko http(s) — adres `javascript:` w linku byłby wstrzyknięciem skryptu. */
 const optUrl = z
-  .union([z.url("Nieprawidłowy adres"), z.null(), z.literal("")])
+  .union([z.url({ protocol: /^https?$/, message: "Adres musi zaczynać się od http:// albo https://" }), z.null(), z.literal("")])
   .optional()
   .transform((v) => (v === "" ? null : v));
 
@@ -119,6 +125,12 @@ export const contactCreateSchema = z.object({
   notes: optText(),
   newsletter: z.enum(NEWSLETTER_STATUSES).optional(),
   newsletterConsentSource: optEnum(CONSENT_SOURCES),
+  // RODO
+  legalBasis: z.enum(LEGAL_BASES).optional(),
+  dataSource: optEnum(DATA_SOURCES),
+  informedAt: optDate,
+  /** Sprzeciw wobec marketingu — zaznaczenie ustawia datę, blokuje outreach i newsletter */
+  objected: z.boolean().optional(),
 });
 export const contactPatchSchema = contactCreateSchema
   .omit({ clientId: true })
@@ -230,6 +242,8 @@ export const partnerCreateSchema = z.object({
   phone: optText(40),
   notes: optText(),
   ownerId: optId,
+  dataSource: optEnum(DATA_SOURCES),
+  informedAt: optDate,
 });
 export const partnerPatchSchema = partnerCreateSchema.partial().extend({ isActive: z.boolean().optional() });
 
@@ -314,7 +328,9 @@ export const timeEntrySchema = z.object({
 });
 
 export const targetsSchema = z.object({
-  targets: z.record(z.string().max(60), z.number().nonnegative().max(1_000_000)),
+  targets: z
+    .record(z.string().max(60), z.number().nonnegative().max(1_000_000))
+    .refine((t) => Object.keys(t).length <= 60, "Za dużo wskaźników"),
 });
 
 // ── Administracja ────────────────────────────────────────────────────────────
@@ -323,7 +339,8 @@ export const userCreateSchema = z.object({
   fullName: requiredText(200),
   role: z.enum(ROLES),
   position: optText(200),
-  password: z.string().min(10, "Hasło musi mieć minimum 10 znaków").max(200),
+  // Pełna polityka haseł (lista popularnych, e-mail w haśle) — w trasie, bo potrzebuje kontekstu.
+  password: z.string().min(12, "Hasło musi mieć minimum 12 znaków").max(200),
 });
 export const userPatchSchema = z.object({
   fullName: requiredText(200).optional(),
@@ -332,7 +349,48 @@ export const userPatchSchema = z.object({
   isActive: z.boolean().optional(),
   // Puste pole w formularzu edycji = bez zmiany hasła.
   password: z
-    .union([z.literal(""), z.null(), z.string().min(10, "Hasło musi mieć minimum 10 znaków").max(200)])
+    .union([z.literal(""), z.null(), z.string().min(12, "Hasło musi mieć minimum 12 znaków").max(200)])
     .optional()
     .transform((v) => (v ? v : undefined)),
+});
+
+// ── Moje konto ───────────────────────────────────────────────────────────────
+export const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, "Podaj obecne hasło").max(200),
+  newPassword: z.string().min(12, "Hasło musi mieć minimum 12 znaków").max(200),
+});
+
+export const totpCodeSchema = z.object({
+  code: z.string().trim().min(6, "Podaj kod").max(20),
+});
+
+export const twoFactorDisableSchema = z.object({
+  password: z.string().min(1, "Podaj hasło").max(200),
+  code: z.string().trim().min(6, "Podaj kod").max(20),
+});
+
+// ── Ochrona danych (RODO) ────────────────────────────────────────────────────
+export const privacyRequestCreateSchema = z.object({
+  kind: z.enum(PRIVACY_REQUEST_KINDS),
+  requesterName: requiredText(200),
+  requesterEmail: optEmail,
+  channel: z.enum(PRIVACY_REQUEST_CHANNELS).optional(),
+  receivedAt: reqDate,
+  contactId: optId,
+  partnerId: optId,
+  notes: optText(),
+});
+
+export const privacyRequestPatchSchema = z.object({
+  kind: z.enum(PRIVACY_REQUEST_KINDS).optional(),
+  requesterName: requiredText(200).optional(),
+  requesterEmail: optEmail,
+  channel: z.enum(PRIVACY_REQUEST_CHANNELS).optional(),
+  receivedAt: reqDate.optional(),
+  extendedUntil: optDate,
+  status: z.enum(PRIVACY_REQUEST_STATUSES).optional(),
+  resolution: optText(4000),
+  contactId: optId,
+  partnerId: optId,
+  notes: optText(),
 });

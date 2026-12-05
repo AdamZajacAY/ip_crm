@@ -11,10 +11,11 @@ export default auth((req) => {
   const isLoggedIn = !!req.auth;
   const { pathname } = req.nextUrl;
 
-  if (pathname === "/login") {
-    if (isLoggedIn) return Response.redirect(new URL("/dashboard", req.nextUrl));
-    return;
-  }
+  // Strony publiczne: logowanie i informacja o przetwarzaniu danych (RODO).
+  // Zalogowanego użytkownika z /login przekierowuje sama strona — po sprawdzeniu w bazie,
+  // że sesja jest wciąż ważna. Middleware widzi tylko JWT, a unieważniona sesja
+  // (zmiana hasła, dezaktywacja) dawałaby tu pętlę /login ⇄ /dashboard.
+  if (pathname === "/login" || pathname === "/rodo") return;
   if (!isLoggedIn) {
     if (pathname.startsWith("/api/")) {
       return Response.json({ error: "Wymagane logowanie" }, { status: 401 });
@@ -26,5 +27,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|icon.svg|.*\\.svg$|.*\\.png$).*)"],
+  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)"],
 };

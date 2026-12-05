@@ -1,5 +1,5 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
+import { hashPassword, passwordProblem } from "../src/server/services/password";
 // Wspólny klient: konfiguracja SSL dla połączeń zdalnych (Render wymaga TLS) jest w jednym miejscu.
 import { prisma } from "../src/lib/prisma";
 
@@ -45,18 +45,32 @@ async function main() {
     );
     process.exit(1);
   }
-  // Ten sam próg co w formularzu zakładania kont.
-  if (password.length < 10) {
-    console.error("Hasło musi mieć minimum 10 znaków.");
+  // Ta sama polityka haseł co w formularzu zakładania kont.
+  const problem = passwordProblem(password, { email, fullName });
+  if (problem) {
+    console.error(`${problem}.`);
     process.exit(1);
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await hashPassword(password);
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   const user = await prisma.user.upsert({
     where: { email },
-    update: { role: "ADMIN", isActive: true, passwordHash },
-    create: { email, fullName, role: "ADMIN", isActive: true, passwordHash },
+    // Awaryjne przywrócenie dostępu: nowe hasło, wylogowanie starych sesji i reset 2FA
+    // (zgubiony telefon administratora nie może zamknąć pracowni drzwi do systemu).
+    update: {
+      role: "ADMIN",
+      isActive: true,
+      passwordHash,
+      passwordChangedAt: new Date(),
+      sessionVersion: { increment: 1 },
+      totpSecret: null,
+      totpPendingSecret: null,
+      totpEnabledAt: null,
+      totpLastStep: null,
+      recoveryCodes: [],
+    },
+    create: { email, fullName, role: "ADMIN", isActive: true, passwordHash, passwordChangedAt: new Date() },
     select: { email: true, fullName: true },
   });
 

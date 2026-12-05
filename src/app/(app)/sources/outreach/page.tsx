@@ -56,6 +56,7 @@ export default async function OutreachPage() {
             fullName: true,
             position: true,
             decisionRole: true,
+            objectedAt: true,
             outreach: { orderBy: { invitedAt: "desc" }, take: 1, select: { outcome: true } },
           },
         },
@@ -66,7 +67,8 @@ export default async function OutreachPage() {
   // Osoby z listy docelowej bez sekwencji w toku — kandydaci do zaproszenia.
   const inviteOptions = targets.flatMap((c) =>
     c.contacts
-      .filter((p) => p.outreach[0]?.outcome !== "W_TOKU")
+      // Bez osób ze sprzeciwem — marketing bezpośredni po sprzeciwie jest zakazany (art. 21 ust. 3).
+      .filter((p) => p.outreach[0]?.outcome !== "W_TOKU" && !p.objectedAt)
       .map((p) => ({ value: p.id, label: `${p.fullName}${p.position ? ` — ${p.position}` : ""} · ${c.name}` })),
   );
 
@@ -83,7 +85,18 @@ export default async function OutreachPage() {
             <FormDialog
               title="Nowe zaproszenie (Dzień 0)"
               trigger="+ Zaproszenie"
-              description="Personalizowana notatka do decydenta: konkretna inwestycja, region, wspólny kontekst. Bez sprzedaży."
+              description={
+                <>
+                  Personalizowana notatka do decydenta: konkretna inwestycja, region, wspólny kontekst. Bez sprzedaży.
+                  <span className="mt-2 block text-[12px] text-muted">
+                    RODO: w pierwszej wiadomości z treścią (dzień 3–5) dołącz krótką klauzulę — tekst do skopiowania jest w panelu{" "}
+                    <a href="/privacy#klauzula" className="link">
+                      Ochrona danych
+                    </a>
+                    . Datę wpisz w karcie osoby.
+                  </span>
+                </>
+              }
               fields={[
                 { name: "contactId", label: "Osoba z listy docelowej", type: "select", options: inviteOptions, required: true },
                 { name: "invitedAt", label: "Data zaproszenia", type: "date", required: true, half: true },

@@ -63,7 +63,7 @@ services:
       # Pierwsze konto administratora. Render pyta o te wartości przy tworzeniu
       # Blueprintu. Konto powstaje przy starcie TYLKO wtedy, gdy w bazie nie ma
       # jeszcze żadnego konta — restart nie nadpisze hasła zmienionego w aplikacji.
-      # Hasło: minimum 10 znaków. Po pierwszym logowaniu ADMIN_PASSWORD można usunąć.
+      # Hasło: minimum 12 znaków, nie może zawierać e-maila ani imienia i nazwiska. Po pierwszym logowaniu ADMIN_PASSWORD można usunąć.
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_NAME

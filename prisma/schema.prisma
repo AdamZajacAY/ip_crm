@@ -27,6 +27,24 @@ model User {
   position     String?
   isActive     Boolean @default(true)
 
+  /// Wersja sesji — zwiększana przy zmianie hasła, dezaktywacji i „wyloguj wszędzie".
+  /// Token z niższą wersją przestaje działać od razu, bez czekania 12 godzin.
+  sessionVersion    Int       @default(0)
+  passwordChangedAt DateTime?
+
+  /// Weryfikacja dwuetapowa (TOTP, RFC 6238). Sekrety zaszyfrowane AES-256-GCM.
+  totpSecret        String?
+  /// Sekret w trakcie włączania — staje się aktywny dopiero po podaniu poprawnego kodu
+  totpPendingSecret String?
+  totpEnabledAt     DateTime?
+  /// Ostatni użyty krok czasowy — ten sam kod nie zadziała drugi raz
+  totpLastStep      Int?
+  /// Kody awaryjne — skróty SHA-256, każdy jednorazowy
+  recoveryCodes     String[]  @default([])
+
+  /// RODO: konto byłego pracownika po anonimizacji
+  anonymizedAt DateTime?
+
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -46,6 +64,7 @@ model User {
   timeEntries       SalesTimeEntry[]
   targetUpdates     KpiTarget[]
   auditLogs         AuditLog[]
+  privacyRequests   PrivacyRequest[]   @relation("PrivacyHandler")
 
   @@index([role, isActive])
   @@map("uzytkownicy")
@@ -122,18 +141,18 @@ model Client {
 }
 
 model Contact {
-  id           String    @id @default(cuid())
+  id           String  @id @default(cuid())
   clientId     String
-  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client       Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
   fullName     String
   position     String?
   /// DECYDENT | PRZYGOTOWANIE_INWESTYCJI | ARCHITEKT_PROWADZACY | WPLYWOWY | INNY
-  decisionRole String    @default("INNY")
+  decisionRole String  @default("INNY")
   email        String?
   phone        String?
   linkedinUrl  String?
-  isPrimary    Boolean   @default(false)
-  isActive     Boolean   @default(true)
+  isPrimary    Boolean @default(false)
+  isActive     Boolean @default(true)
   notes        String?
 
   /// Newsletter budowany wyłącznie ze zgodą: BRAK | KANDYDAT | ZAPISANY | WYPISANY.
@@ -142,14 +161,30 @@ model Contact {
   newsletterConsentAt     DateTime?
   /// KONFERENCJA | PORADNIK | OUTREACH | KLIENT | INNE
   newsletterConsentSource String?
+  /// Data wypisania — dowód cofnięcia zgody (art. 7 ust. 3 RODO)
+  newsletterWithdrawnAt   DateTime?
+
+  // ── RODO ──
+  /// Podstawa przetwarzania (art. 6 ust. 1): UZASADNIONY_INTERES | ZGODA | UMOWA
+  legalBasis   String    @default("UZASADNIONY_INTERES")
+  /// Skąd mamy dane (art. 14 ust. 2 lit. f) — DATA_SOURCES w src/lib/domain.ts
+  dataSource   String?
+  /// Kiedy osoba dostała informację o przetwarzaniu (art. 13/14) — najpóźniej przy
+  /// pierwszym kontakcie, nie później niż miesiąc od pozyskania danych
+  informedAt   DateTime?
+  /// Sprzeciw wobec marketingu bezpośredniego (art. 21 ust. 2) — blokuje outreach i newsletter
+  objectedAt   DateTime?
+  /// Dane osobowe zastąpione znacznikami (art. 17) — operacja nieodwracalna
+  anonymizedAt DateTime?
 
   lastContactAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  activities    Activity[]
-  outreach      OutreachSequence[]
-  opportunities Opportunity[]
+  activities      Activity[]
+  outreach        OutreachSequence[]
+  opportunities   Opportunity[]
+  privacyRequests PrivacyRequest[]
 
   @@index([clientId])
   @@index([newsletter])
@@ -161,12 +196,12 @@ model Contact {
 // ═══════════════════════════════════════════════════════════════════════════
 
 model Opportunity {
-  id        String       @id @default(cuid())
+  id        String   @id @default(cuid())
   title     String
   clientId  String
-  client    Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
   contactId String?
-  contact   Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   /// FORMALNA (konkursy, przetargi) | RELACYJNA (5 nowych źródeł leadów)
   path  String
@@ -219,15 +254,15 @@ model Opportunity {
   referralFeedbackAt DateTime?
 
   // ── zamknięcie ──
-  winFactors   String[]  @default([])
-  lossFactors  String[]  @default([])
+  winFactors        String[]  @default([])
+  lossFactors       String[]  @default([])
   /// Powód rezygnacji albo wnioski z przegranej
-  decisionNote String?
-  closedAt     DateTime?
+  decisionNote      String?
+  closedAt          DateTime?
   /// Umowa: zaliczka, płatności etapowe, Karta Projektu
-  hasAdvance        Boolean @default(false)
-  hasStagedPayments Boolean @default(false)
-  projectCardDone   Boolean @default(false)
+  hasAdvance        Boolean   @default(false)
+  hasStagedPayments Boolean   @default(false)
+  projectCardDone   Boolean   @default(false)
 
   notes     String?
   createdAt DateTime @default(now())
@@ -274,11 +309,11 @@ model GoNoGoCard {
   assessedAt    DateTime    @default(now())
 
   /// Decyzja zarządu dla wyniku 8–11 pkt: GO | NO_GO
-  boardDecision  String?
-  boardNote      String?
+  boardDecision    String?
+  boardNote        String?
   boardDecidedById String?
-  boardDecidedBy User?      @relation("GateBoard", fields: [boardDecidedById], references: [id], onDelete: SetNull)
-  boardDecidedAt DateTime?
+  boardDecidedBy   User?     @relation("GateBoard", fields: [boardDecidedById], references: [id], onDelete: SetNull)
+  boardDecidedAt   DateTime?
 
   @@map("karty_go_no_go")
 }
@@ -308,13 +343,13 @@ model Activity {
   createdBy   User?   @relation("ActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   /// Termin (zadanie, follow-up) albo początek (spotkanie, rozmowa)
-  dueAt    DateTime?
-  endAt    DateTime?
+  dueAt      DateTime?
+  endAt      DateTime?
   /// false = liczy się sam dzień, bez godziny
-  hasTime  Boolean   @default(false)
-  location String?
+  hasTime    Boolean   @default(false)
+  location   String?
   /// Rozmowa lub spotkanie z nowym kontaktem — wskaźnik tygodniowy „≥ 3 rozmowy"
-  newContact Boolean @default(false)
+  newContact Boolean   @default(false)
 
   completedAt DateTime?
   outcome     String?
@@ -346,11 +381,20 @@ model ReferralPartner {
   ownerId       String?
   owner         User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   lastContactAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
 
-  referrals  Opportunity[]
-  activities Activity[]
+  // ── RODO ──
+  /// Skąd mamy dane (art. 14 ust. 2 lit. f) — DATA_SOURCES w src/lib/domain.ts
+  dataSource   String?
+  /// Kiedy osoba dostała informację o przetwarzaniu (art. 13/14)
+  informedAt   DateTime?
+  anonymizedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  referrals       Opportunity[]
+  activities      Activity[]
+  privacyRequests PrivacyRequest[]
 
   @@map("partnerzy_polecajacy")
 }
@@ -385,11 +429,11 @@ model Handover {
 /// LinkedIn outreach: sekwencja Dzień 0 → 3–5 → 10 → 20.
 /// Daty kroków są zapisane; następny krok i jego termin liczymy przy odczycie.
 model OutreachSequence {
-  id              String    @id @default(cuid())
+  id              String       @id @default(cuid())
   contactId       String
-  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contact         Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
   ownerId         String?
-  owner           User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  owner           User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   /// Dzień 0 — zaproszenie bez sprzedaży
   invitedAt       DateTime
   acceptedAt      DateTime?
@@ -403,13 +447,13 @@ model OutreachSequence {
   /// Dzień 20 — ostatni follow-up
   finalFollowUpAt DateTime?
   /// W_TOKU | SPOTKANIE | NEWSLETTER | BRAK_ODPOWIEDZI | ODMOWA
-  outcome         String    @default("W_TOKU")
+  outcome         String       @default("W_TOKU")
   outcomeAt       DateTime?
   opportunityId   String?      @unique
   opportunity     Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
   notes           String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   @@index([invitedAt])
   @@index([outcome])
@@ -525,4 +569,57 @@ model KpiTarget {
   updatedAt   DateTime @updatedAt
 
   @@map("cele_kpi")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  OCHRONA DANYCH (RODO)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Rejestr żądań osób, których dane dotyczą (art. 12–22 RODO). Dowód rozliczalności
+/// (art. 5 ust. 2): kto, czego żądał, kiedy i jak odpowiedzieliśmy. Termin odpowiedzi
+/// liczony przy odczycie: miesiąc od wpływu albo data przedłużenia (art. 12 ust. 3).
+model PrivacyRequest {
+  id             String    @id @default(cuid())
+  /// DOSTEP | SPROSTOWANIE | USUNIECIE | OGRANICZENIE | SPRZECIW | PRZENOSZENIE | COFNIECIE_ZGODY
+  kind           String
+  requesterName  String
+  requesterEmail String?
+  /// EMAIL | TELEFON | PISMO | OSOBISCIE | INNE
+  channel        String    @default("EMAIL")
+  receivedAt     DateTime
+  /// Przedłużenie o najwyżej dwa miesiące — powód w notatce, osobę trzeba o nim zawiadomić
+  extendedUntil  DateTime?
+  /// NOWE | W_TOKU | ZREALIZOWANE | ODRZUCONE
+  status         String    @default("NOWE")
+  resolvedAt     DateTime?
+  /// Co zrobiliśmy i jak odpowiedzieliśmy
+  resolution     String?
+  notes          String?
+
+  contactId   String?
+  contact     Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  partnerId   String?
+  partner     ReferralPartner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  handledById String?
+  handledBy   User?            @relation("PrivacyHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, receivedAt])
+  @@map("zadania_rodo")
+}
+
+/// Lista wykluczeń: skróty SHA-256 adresów e-mail osób, które wniosły sprzeciw albo
+/// zażądały usunięcia danych. Sam adres nie jest przechowywany — skrót wystarcza, żeby
+/// nie dodać tej osoby ponownie z innego źródła (np. kolejnego importu z LinkedIn).
+model Suppression {
+  id          String   @id @default(cuid())
+  emailHash   String   @unique
+  /// SPRZECIW | USUNIECIE
+  reason      String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@map("lista_wykluczen")
 }

@@ -7,7 +7,7 @@ import { PARTNER_TYPE_LABEL, REFERENCE_STATUS_LABEL, STAGE_LABEL, isTerminalStag
 import { addDays, formatDate, quarterOf, toDateInput } from "@/lib/format";
 import { activityFields, handoverFields, partnerFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
-import { canWriteSales } from "@/lib/rbac";
+import { canErasePersonalData, canRead, canWriteSales } from "@/lib/rbac";
 import { canEditHandover } from "@/server/access";
 import { formOptions } from "@/server/options";
 import { computeKpis } from "@/server/services/metrics";
@@ -22,6 +22,8 @@ export default async function ReferralsPage() {
   const now = new Date();
   const quarter = quarterOf(now);
   const salesWriter = canWriteSales(user.role);
+  const privacyAccess = canRead(user.role, "privacy");
+  const canErase = canErasePersonalData(user.role);
 
   const [kpis, partners, handovers, referrals, options] = await Promise.all([
     computeKpis(now),
@@ -127,6 +129,11 @@ export default async function ReferralsPage() {
                     <td>
                       <span className="font-semibold">{p.fullName}</span>
                       {p.company && <span className="block text-[11.5px] text-muted">{p.company}</span>}
+                      {!p.anonymizedAt && !p.informedAt && p.isActive && (
+                        <span className="block text-[11px] font-semibold text-warn" title="Brak klauzuli informacyjnej (art. 14 RODO)">
+                          ! brak klauzuli RODO
+                        </span>
+                      )}
                     </td>
                     <td className="text-ink-soft">{labelOf(PARTNER_TYPE_LABEL, p.type)}</td>
                     <td className="text-ink-soft">{p.owner?.fullName ?? "—"}</td>
@@ -142,7 +149,7 @@ export default async function ReferralsPage() {
                     </td>
                     <td className="num">{p._count.referrals || "—"}</td>
                     <td className="whitespace-nowrap text-right">
-                      {salesWriter && (
+                      {salesWriter && !p.anonymizedAt && (
                         <span className="inline-flex gap-1">
                           {p.isActive && (
                             <FormDialog
@@ -177,6 +184,8 @@ export default async function ReferralsPage() {
                               phone: p.phone ?? "",
                               ownerId: p.ownerId ?? "",
                               notes: p.notes ?? "",
+                              dataSource: p.dataSource ?? "",
+                              informedAt: toDateInput(p.informedAt),
                             }}
                             url={`/api/partners/${p.id}`}
                             method="PATCH"
@@ -190,6 +199,22 @@ export default async function ReferralsPage() {
                           >
                             {p.isActive ? "Dezaktywuj" : "Przywróć"}
                           </ActionButton>
+                          {privacyAccess && (
+                            <a href={`/api/partners/${p.id}/export`} download className="btn btn-ghost btn-sm" title="Kopia danych (art. 15 i 20 RODO)">
+                              Eksport
+                            </a>
+                          )}
+                          {canErase && (
+                            <ActionButton
+                              url={`/api/partners/${p.id}/anonymize`}
+                              method="POST"
+                              variant="ghost"
+                              confirm={`Usunąć dane osoby ${p.fullName}? Imię, kontakt i notatki zostaną trwale zastąpione znacznikami. Tej operacji nie można cofnąć.`}
+                              success="Dane usunięte"
+                            >
+                              Usuń dane
+                            </ActionButton>
+                          )}
                         </span>
                       )}
                     </td>

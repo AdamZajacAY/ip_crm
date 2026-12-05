@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 // Wspólny klient — konfiguracja SSL dla zdalnych baz w jednym miejscu.
 import { prisma } from "../src/lib/prisma";
 import { addDays, dateOnlyUtc, dayKey, fromDateTimeInput } from "../src/lib/format";
+import { emailHash } from "../src/server/services/suppressionHash";
 
 /**
  * Dane demonstracyjne IP CRM. Wszystkie firmy, osoby i kwoty są FIKCYJNE.
@@ -84,6 +85,8 @@ const gate = (s: [number, number, number, number, number, number]) => ({
 async function wipe() {
   await prisma.auditLog.deleteMany();
   await prisma.loginAttempt.deleteMany();
+  await prisma.privacyRequest.deleteMany();
+  await prisma.suppression.deleteMany();
   await prisma.kpiTarget.deleteMany();
   await prisma.salesTimeEntry.deleteMany();
   await prisma.stageChange.deleteMany();
@@ -958,6 +961,120 @@ async function main() {
         await prisma.salesTimeEntry.create({ data: { userId: partner.id, date: D(d), category, hours } });
       }
     }
+  }
+
+  // ── RODO: źródła danych, klauzule, sprzeciwy, żądania, retencja ─────────────
+  // Osoby trafiły do bazy w ciągu ostatniego roku; klauzulę dostały przy pierwszym
+  // kontakcie (link w notatce do zaproszenia LinkedIn), części jeszcze brakuje.
+  const people = await prisma.contact.findMany({
+    select: {
+      id: true,
+      email: true,
+      client: { select: { segment: true } },
+      outreach: { select: { invitedAt: true, outcome: true, outcomeAt: true }, orderBy: { invitedAt: "asc" }, take: 1 },
+    },
+  });
+  const SOURCE_BY_SEGMENT: Record<string, string[]> = {
+    A: ["REJESTR_PUBLICZNY", "STRONA_WWW", "KONFERENCJA"],
+    B: ["LINKEDIN", "STRONA_WWW", "KONFERENCJA", "REKOMENDACJA"],
+    C: ["LINKEDIN", "LINKEDIN", "STRONA_WWW", "REJESTR_PUBLICZNY", "REKOMENDACJA"],
+    D: ["OD_OSOBY", "KONFERENCJA"],
+  };
+  let objections = 0;
+  for (const p of people) {
+    const seq = p.outreach[0];
+    const created = seq ? Math.floor((seq.invitedAt.getTime() - NOW.getTime()) / 86_400_000) - between(1, 10) : -between(45, 380);
+    const informed = seq ? (rnd() < 0.9 ? seq.invitedAt : null) : rnd() < 0.88 ? T(created + between(0, 14), "10:00") : null;
+    const objects = seq?.outcome === "ODMOWA" && objections < 2;
+    if (objects) objections++;
+    await prisma.contact.update({
+      where: { id: p.id },
+      data: {
+        createdAt: T(created, "09:00"),
+        dataSource: pick(SOURCE_BY_SEGMENT[p.client.segment] ?? ["INNE"]),
+        informedAt: informed,
+        ...(objects ? { objectedAt: seq!.outcomeAt, newsletter: "BRAK", newsletterConsentAt: null, newsletterConsentSource: null } : {}),
+      },
+    });
+    if (objects && p.email) await prisma.suppression.create({ data: { emailHash: emailHash(p.email), reason: "SPRZECIW", createdById: partner.id } });
+  }
+
+  // Osoby bez kontaktu od ponad dwóch lat, u klientów bez otwartych szans — do przeglądu retencji.
+  const stale = await prisma.contact.findMany({
+    where: { outreach: { none: {} }, activities: { none: {} }, client: { status: { not: "KLIENT" }, opportunities: { none: { closedAt: null } } } },
+    select: { id: true },
+    take: 3,
+  });
+  for (const s of stale) {
+    await prisma.contact.update({ where: { id: s.id }, data: { createdAt: T(-between(900, 1000), "09:00"), lastContactAt: T(-between(760, 850), "11:00") } });
+  }
+
+  await Promise.all(
+    partners.map((id, i) =>
+      prisma.referralPartner.update({
+        where: { id },
+        data: { createdAt: T(-between(200, 600), "09:00"), dataSource: i % 3 === 0 ? "REKOMENDACJA" : "OD_OSOBY", informedAt: i < 7 ? T(-between(150, 190), "10:00") : null },
+      }),
+    ),
+  );
+
+  // Rejestr żądań: dostęp w toku (termin za kilka dni), zrealizowane usunięcie i sprzeciw.
+  const requester = await prisma.contact.findFirst({ where: { objectedAt: null, outreach: { some: {} } }, select: { id: true, fullName: true, email: true } });
+  if (requester) {
+    await prisma.privacyRequest.create({
+      data: {
+        kind: "DOSTEP",
+        requesterName: requester.fullName,
+        requesterEmail: requester.email,
+        channel: "EMAIL",
+        receivedAt: D(-24),
+        status: "W_TOKU",
+        contactId: requester.id,
+        handledById: coo.id,
+        notes: "Prośba w odpowiedzi na wiadomość z LinkedIn. Tożsamość potwierdzona — e-mail z domeny firmy.",
+      },
+    });
+  }
+  const erased = await prisma.contact.create({
+    data: {
+      clientId: cl(DEV[3].name),
+      fullName: "Osoba usunięta (RODO)",
+      decisionRole: "WPLYWOWY",
+      isActive: false,
+      anonymizedAt: T(-48, "14:00"),
+      createdAt: T(-140, "09:00"),
+    },
+  });
+  await prisma.suppression.create({ data: { emailHash: emailHash("usunieta.osoba@example.invalid"), reason: "USUNIECIE", createdById: partner.id } });
+  await prisma.privacyRequest.create({
+    data: {
+      kind: "USUNIECIE",
+      requesterName: "Jan Przykładowy",
+      channel: "EMAIL",
+      receivedAt: D(-50),
+      status: "ZREALIZOWANE",
+      resolvedAt: T(-48, "14:05"),
+      resolution: "Dane zanonimizowane w CRM, adres na liście wykluczeń. Potwierdzenie wysłane e-mailem 2 dni po wpływie.",
+      contactId: erased.id,
+      handledById: partner.id,
+    },
+  });
+  const objected = await prisma.contact.findFirst({ where: { objectedAt: { not: null } }, select: { id: true, fullName: true, email: true, objectedAt: true } });
+  if (objected) {
+    await prisma.privacyRequest.create({
+      data: {
+        kind: "SPRZECIW",
+        requesterName: objected.fullName,
+        requesterEmail: objected.email,
+        channel: "INNE",
+        receivedAt: objected.objectedAt!,
+        status: "ZREALIZOWANE",
+        resolvedAt: objected.objectedAt!,
+        resolution: "Odpowiedź „proszę o brak kontaktu” na LinkedIn. Sprzeciw zaznaczony, sekwencja zamknięta, adres na liście wykluczeń.",
+        contactId: objected.id,
+        handledById: partner.id,
+      },
+    });
   }
 
   const [nClients, nContacts, nOpps, nActs, nSeq] = await Promise.all([

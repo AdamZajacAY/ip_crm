@@ -16,6 +16,8 @@ export const MODULES = [
   "sources",
   "kpi",
   "time",
+  "privacy",
+  "account",
   "admin",
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
@@ -29,6 +31,10 @@ const READ_ACCESS: Record<ModuleKey, Role[]> = {
   // KPI pokazują wartości sprzedaży — te same role co pola finansowe.
   kpi: ["ADMIN", "PARTNER", "COO"],
   time: ["ADMIN", "PARTNER", "COO"],
+  // Rejestr żądań RODO, przegląd retencji, eksport danych osoby — zarząd i koordynacja.
+  privacy: ["ADMIN", "PARTNER", "COO"],
+  // Własne konto: hasło, weryfikacja dwuetapowa, eksport własnych danych — każdy.
+  account: ["ADMIN", "PARTNER", "COO", "ARCHITEKT"],
   admin: ["ADMIN"],
 };
 
@@ -53,6 +59,14 @@ export function canDecideBoard(role: Role): boolean {
 
 /** Cele wskaźników ustawia zarząd. */
 export function canEditTargets(role: Role): boolean {
+  return role === "ADMIN" || role === "PARTNER";
+}
+
+/**
+ * Nieodwracalna anonimizacja osoby (art. 17) — tylko zarząd. COO prowadzi rejestr
+ * żądań i eksportuje dane, ale usunięcia nie wykonuje sam.
+ */
+export function canErasePersonalData(role: Role): boolean {
   return role === "ADMIN" || role === "PARTNER";
 }
 
