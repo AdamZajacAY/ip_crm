@@ -79,9 +79,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        eyebrow="Następne kroki"
         title="Aktywności"
-        description="Spotkania, rozmowy, follow-upy i zadania. Odhaczona rozmowa lub spotkanie przesuwa datę ostatniego kontaktu klienta i osoby."
         actions={
           <FormDialog
             title="Nowa aktywność"

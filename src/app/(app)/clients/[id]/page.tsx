@@ -18,6 +18,7 @@ import {
   SEGMENT_LABEL,
   SEGMENT_PRIORITY,
   STAGE_LABEL,
+  TARGET_LIST_ROLES,
   isTerminalStage,
   labelOf,
   lcFirst,
@@ -58,6 +59,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   ]);
   if (!client) notFound();
 
+  // Podpowiedź tylko wtedy, gdy czegoś brakuje: klient z listy docelowej bez kluczowej osoby.
+  const missingRoles = client.onTargetList
+    ? TARGET_LIST_ROLES.filter((r) => !client.contacts.some((c) => c.isActive && c.decisionRole === r))
+    : [];
+
   const salesWriter = canWriteSales(user.role);
   const privacyAccess = canRead(user.role, "privacy");
   const canErase = canErasePersonalData(user.role);
@@ -90,7 +96,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         title={client.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
-            <SegmentTag segment={segment} />
+            <SegmentTag segment={segment} title={SEGMENT_DESC[segment]} />
             <span>
               <strong>{SEGMENT_LABEL[segment]}</strong> <span className="text-muted">· {SEGMENT_PRIORITY[segment]}</span>
             </span>
@@ -131,7 +137,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div className="space-y-6">
           <Card
             title="Osoby kontaktowe"
-            description="Na liście docelowej potrzebny decydent i osoba od przygotowania inwestycji"
+            description={
+              missingRoles.length ? (
+                <span className="text-warn">
+                  ! Brakuje: {missingRoles.map((r) => lcFirst(DECISION_ROLE_LABEL[r].split(" (")[0])).join(", ")}
+                </span>
+              ) : undefined
+            }
             action={
               salesWriter && (
                 <FormDialog
@@ -348,13 +360,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 </Field>
               )}
             </dl>
-            <p className="mt-4 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">{SEGMENT_DESC[segment]}</p>
             {client.notes && <p className="mt-3 whitespace-pre-line text-[13px]">{client.notes}</p>}
           </Card>
 
           <Card
             title="Odbiory i referencje"
-            description="Prośba o referencję przy każdym odbiorze projektu"
             action={
               salesWriter && (
                 <FormDialog

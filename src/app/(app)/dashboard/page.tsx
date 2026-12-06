@@ -61,9 +61,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        eyebrow={`Pulpit · ${week.label}`}
+        eyebrow={`Tydzień ${week.label}`}
         title={`Dzień dobry, ${firstName}`}
-        description="Tygodniowy rytm sprzedaży z prezentacji: 30 minut co tydzień, wspólnik ds. komercji i COO, liczby z CRM zamiast odczuć."
         actions={
           <>
             <Link href="/pipeline" className="btn btn-secondary">
@@ -90,19 +89,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {kpis ? (
             <section>
               <div className="mb-3 flex items-end justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Tygodniowy rytm sprzedaży</p>
-                  <p className="mt-1 text-[12.5px] text-muted">
-                    Cele narastające oceniamy po tempie tygodnia — w środę połowa celu to wynik „na celu”.
-                  </p>
-                </div>
+                <p className="eyebrow">Tygodniowy rytm sprzedaży</p>
                 <Link href="/kpi" className="link shrink-0 whitespace-nowrap text-[12.5px]">
                   8 tygodni →
                 </Link>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {weekly.map((k) => (
-                  <KpiTile key={k.def.key} kpi={k} />
+                  <KpiTile key={k.def.key} kpi={k} hidePeriod />
                 ))}
               </div>
             </section>
@@ -115,7 +109,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {kpis && (
             <Card
               title={`Lejek ścieżki relacyjnej · ${year.label}`}
-              description={`Segmenty B i C · cel roczny: ${kpis.meetings_year.target} spotkań → ${kpis.analyses_year.target} analiz chłonności → ${kpis.contracts_year.target} umów`}
+              description="Segmenty B i C"
               action={
                 <Link href="/kpi" className="link text-[12.5px]">
                   Szczegóły
@@ -126,7 +120,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 rows={[
                   {
                     label: "Spotkania",
-                    sub: "z nowych źródeł, B i C",
                     value: kpis.meetings_year.value ?? 0,
                     target: kpis.meetings_year.target,
                     expected: kpis.meetings_year.expected,
@@ -207,7 +200,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {sources && (
             <Card
               title="Źródła leadów w tym roku"
-              description="Liczba nowych szans według źródła · wygrane i skuteczność w module KPI"
               action={
                 <Link href="/sources" className="link text-[12.5px]">
                   Źródła →

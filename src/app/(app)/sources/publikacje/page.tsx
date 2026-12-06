@@ -46,9 +46,7 @@ export default async function PublicationsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Źródło 4 · świadomość i wsparcie outreachu"
         title="LinkedIn publikacje"
-        description="Profil wspólnika jako główny kanał, strona firmy jako drugi. Dwa posty tygodniowo, 15 minut dziennie na komentarze, trzy case studies na kwartał."
         actions={
           salesWriter && (
             <FormDialog

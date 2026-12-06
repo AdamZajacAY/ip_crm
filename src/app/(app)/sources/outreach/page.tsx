@@ -77,9 +77,8 @@ export default async function OutreachPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Źródło 2 · pierwszy kontakt i spotkanie"
         title="LinkedIn outreach"
-        description="Lista 30 deweloperów i 15 SIM/TBS, 20 zaproszeń tygodniowo, sekwencja D0 → 3–5 → 10 → 20. Bez odpowiedzi po dniu 20 osoba trafia do kandydatów newslettera."
+        description="Sekwencja D0 → 3–5 → 10 → 20. Bez odpowiedzi po dniu 20 osoba trafia do kandydatów newslettera."
         actions={
           salesWriter && (
             <FormDialog

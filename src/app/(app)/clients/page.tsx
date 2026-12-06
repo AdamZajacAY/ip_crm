@@ -92,9 +92,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        eyebrow="Baza relacji"
         title="Klienci"
-        description="Zamawiający i inwestorzy w czterech segmentach z prezentacji. B i C to priorytet 2027 — tam budujemy listę docelową outreachu."
         actions={
           canWriteSales(user.role) && (
             <div className="flex flex-wrap gap-2">

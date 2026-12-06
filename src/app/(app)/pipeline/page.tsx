@@ -5,7 +5,6 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 import {
   LEAD_SOURCE_LABEL,
   PATHS,
-  PATH_DESC,
   PATH_LABEL,
   SEGMENTS,
   SEGMENT_LABEL,
@@ -118,9 +117,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        eyebrow="Proces sprzedaży"
         title="Pipeline"
-        description="Dwie ścieżki sprzedaży z jedną bramką go/no-go. Szansę przesuwasz, przeciągając kartę; do etapów za bramką przechodzi tylko szansa z decyzją GO."
+        description="Przeciągnij kartę, żeby zmienić etap. Za bramkę go/no-go przechodzi tylko szansa z decyzją GO."
         actions={
           <FormDialog
             title="Nowa szansa"
@@ -167,7 +165,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       </div>
 
       <p className="mb-4 text-[13px] text-ink-soft">
-        {PATH_DESC[path]} <span className="text-muted">·</span> {open.length} otwartych
+        {open.length} otwartych
         {financial && totalValue > 0 ? <> · {formatMoney(totalValue, true)} honorariów w grze</> : null}
       </p>
 

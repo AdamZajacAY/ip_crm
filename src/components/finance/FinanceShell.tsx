@@ -54,18 +54,15 @@ export function FinanceShell({
   return (
     <>
       <PageHeader
-        eyebrow="Budżet, gotówka, prognoza"
         title={year ? `Finanse ${year}` : "Finanse"}
         description={
           source?.at ? (
             <>
-              Dane z pliku <strong>{source.name ?? "—"}</strong>
-              {source.kind === "DYSK_GOOGLE" ? " (Dysk Google)" : ""}, wczytane {formatDateTime(source.at)}
-              {source.by ? ` przez ${source.by}` : ""}. Wyniki CRM liczy sam z danych wejściowych — błąd formuły w arkuszu ich nie psuje.
+              Plik <strong>{source.name ?? "—"}</strong>
+              {source.kind === "DYSK_GOOGLE" ? " (Dysk Google)" : ""} · wczytany {formatDateTime(source.at)}
+              {source.by ? ` · ${source.by}` : ""}
             </>
-          ) : (
-            "Budżet roczny: wpływy z projektów, koszty, wynik i saldo gotówki miesiąc po miesiącu, z prognozą i kontrolą danych."
-          )
+          ) : undefined
         }
         actions={
           years.length > 1 ? (

@@ -64,9 +64,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader
-        eyebrow="Budżet czasu"
         title="Czas sprzedaży"
-        description="12 godzin tygodniowo, około 30% czasu wspólnika ds. komercji. Wpis zajmuje kilka sekund — bez niego nie wiemy, czy problemem jest czas, czy skuteczność."
         actions={
           own && (
             <FormDialog
@@ -130,9 +128,8 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
                 return (
                   <li key={c}>
                     <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-                      <span>
-                        <span className="font-semibold">{TIME_CATEGORY_LABEL[c]}</span>
-                        <span className="ml-2 text-[12px] text-muted">{TIME_CATEGORY_HINT[c]}</span>
+                      <span className="font-semibold" title={TIME_CATEGORY_HINT[c]}>
+                        {TIME_CATEGORY_LABEL[c]}
                       </span>
                       <span className="tabular-nums">
                         <span className="font-semibold">{formatHours(spent)}</span>
@@ -183,7 +180,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
         </div>
 
         <aside className="space-y-6">
-          <Card title="Ostatnie 8 tygodni" description="Suma godzin na sprzedaż; przerywana linia = 12 h">
+          <Card title="Ostatnie 8 tygodni" description="Przerywana linia = 12 h">
             <div className="pt-2">
               <WeekColumns values={weekly} target={TOTAL_BUDGET} labels={weeks.map((w) => w.label)} format={(v) => formatHours(v)} />
             </div>
@@ -191,12 +188,6 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
               <Figure label="Średnio" value={formatHours(weekly.reduce((s, h) => s + h, 0) / weekly.length)} hint="na tydzień" />
               <Figure label="Tygodnie ≥ 12 h" value={`${weekly.filter((h) => h >= TOTAL_BUDGET).length} z ${weekly.length}`} />
             </div>
-          </Card>
-          <Card title="Skąd 12 godzin">
-            <p className="text-[12.5px] leading-relaxed text-ink-soft">
-              Budżet z prezentacji: spotkania 4 h, outreach 3 h, publikacje 2,5 h, rekomendacje 1 h, konferencje 1 h, newsletter
-              0,5 h. Wskaźnik „godziny na sprzedaż” w rytmie tygodniowym liczy wpisy osób z rolą wspólnika.
-            </p>
           </Card>
         </aside>
       </div>

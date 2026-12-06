@@ -46,9 +46,8 @@ export default async function NewsletterPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Źródło 5 · rozważanie i powrót po czasie"
         title="Newsletter kwartalny"
-        description="Cztery wydania w roku, 150 subskrybentów na koniec 2027. Lista budowana wyłącznie ze zgodą: konferencje, pobrania poradników, outreach, obecni klienci. Bez kupionych baz."
+        description="Tylko osoby, które wyraziły zgodę — bez kupionych baz."
         actions={
           salesWriter && (
             <FormDialog

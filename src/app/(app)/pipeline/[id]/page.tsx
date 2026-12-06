@@ -188,7 +188,8 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
               zamknięta {formatDate(opp.closedAt)}
             </p>
           ) : (
-            <p className="text-[12.5px] text-ink-soft">{STAGE_HINT[opp.stage as Stage]}</p>
+            // Na etapie bramki progi pokazuje karta go/no-go obok — tu bez powtórki.
+            <p className="text-[12.5px] text-ink-soft">{opp.stage === "GO_NO_GO" ? null : STAGE_HINT[opp.stage as Stage]}</p>
           )}
           {canEdit && !closed && (
             <div className="flex gap-2">
@@ -350,7 +351,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
             <ActivityList items={activities} options={options} salesWriter={salesWriter} showContext={false} empty="Brak aktywności — zaplanuj następny krok." />
           </Card>
 
-          <Card title="Historia etapów" description="Zapisywana przy każdej zmianie — nie da się jej edytować">
+          <Card title="Historia etapów">
             <ol className="space-y-2 text-[13px]">
               {opp.stageChanges.map((c) => (
                 <li key={c.id} className="flex flex-wrap gap-x-2">
@@ -369,7 +370,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
         <aside className="space-y-6">
           <Card
             title="Karta go/no-go"
-            description="Jedna bramka przed ofertą: dla konkursu w 3 dni od ogłoszenia, dla zapytania po rozmowie wstępnej"
+            description="Konkurs: w 3 dni od ogłoszenia · zapytanie: po rozmowie wstępnej"
           >
             <GateCard
               opportunityId={opp.id}
@@ -395,10 +396,6 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                 board: opp.gate?.boardDecidedAt ? formatDate(opp.gate.boardDecidedAt) : null,
               }}
             />
-            <p className="mt-4 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
-              Kryteria i punktacja to propozycja AdviseYou do zatwierdzenia przez zarząd — progi (≥ 12 / 8–11 / &lt; 8) są z
-              prezentacji.
-            </p>
           </Card>
 
           {opp.source === "REKOMENDACJE" && (

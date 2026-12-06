@@ -59,9 +59,8 @@ export default async function PrivacyPage() {
   return (
     <>
       <PageHeader
-        eyebrow="RODO"
-        title="Ochrona danych"
-        description="Żądania osób, okresy przechowywania i obowiązek informacyjny. System wskazuje, kogo dotyczy problem — decyzję o usunięciu danych podejmuje człowiek."
+        title="Ochrona danych (RODO)"
+        description="CRM wskazuje, kogo dotyczy problem — decyzję o usunięciu danych podejmuje człowiek."
         actions={
           <FormDialog
             title="Nowe żądanie RODO"

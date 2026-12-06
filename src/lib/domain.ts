@@ -288,11 +288,6 @@ export const PATH_LABEL: Record<SalesPath, string> = {
   FORMALNA: "Ścieżka formalna",
 };
 
-export const PATH_DESC: Record<SalesPath, string> = {
-  RELACYJNA: "Zasilają ją nowe źródła leadów (segmenty B, C, D).",
-  FORMALNA: "Konkursy i przetargi (segmenty A, B, D).",
-};
-
 export const RELATIONAL_STAGES = [
   "LEAD",
   "ROZMOWA",

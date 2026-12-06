@@ -153,9 +153,8 @@ export default async function EventsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Źródło 3 · spotkania na żywo"
         title="Konferencje branżowe"
-        description="Mniej wydarzeń, lepiej przygotowanych: 4–6 w roku, wystąpienie lub panel zamiast stoiska, 3–5 spotkań umówionych przed, follow-up do 48 godzin po."
+        description="4–6 wydarzeń w roku · 3–5 spotkań umówionych przed · follow-up do 48 godzin po."
         actions={
           salesWriter && (
             <FormDialog

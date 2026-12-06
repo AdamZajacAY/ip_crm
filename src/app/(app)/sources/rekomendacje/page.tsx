@@ -67,9 +67,7 @@ export default async function ReferralsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Źródło 1 · najwyższa konwersja"
         title="Rekomendacje"
-        description="Program poleceń: prośba o referencję przy każdym odbiorze, 20 partnerów polecających z kontaktem co kwartał i podziękowanie polecającemu niezależnie od wyniku."
         actions={
           salesWriter && (
             <>
@@ -236,7 +234,7 @@ export default async function ReferralsPage() {
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card
           title="Odbiory i prośby o referencje"
-          description="Kierownik projektu prosi o referencję przy każdym odbiorze; referencje trafiają do katalogu"
+          description="Prośba o referencję przy każdym odbiorze"
           padded={false}
         >
           <ul className="divide-y divide-line">

@@ -105,12 +105,11 @@ export function PipelineBoard({
             >
               <header className="border-b border-rule px-3 pb-2.5 pt-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-[13px] font-semibold uppercase tracking-[0.04em]">{col.label}</h2>
+                  <h2 className="text-[13px] font-semibold uppercase tracking-[0.04em]" title={col.hint}>
+                    {col.label}
+                  </h2>
                   <span className="text-[12px] font-semibold tabular-nums">{list.length}</span>
                 </div>
-                <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted" title={col.hint}>
-                  {col.hint}
-                </p>
                 {showValue && sum > 0 && (
                   <p className="mt-1 text-[11.5px] tabular-nums text-ink-soft">
                     {new Intl.NumberFormat("pl-PL", { notation: "compact", maximumFractionDigits: 1 }).format(sum)} zł ·{" "}

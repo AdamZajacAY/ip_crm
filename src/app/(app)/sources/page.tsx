@@ -4,7 +4,6 @@ import { Card, Dots, PageHeader, SegmentTag } from "@/components/ui/primitives";
 import {
   LEAD_SOURCES,
   LEAD_SOURCE_LABEL,
-  NEW_LEAD_SOURCES,
   SEGMENTS,
   SEGMENT_LABEL,
   SEGMENT_PRIORITY,
@@ -28,15 +27,13 @@ export default async function SourcesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Pozyskiwanie klientów 2027"
         title="Źródła leadów"
-        description="Pięć nowych źródeł zasila ścieżkę relacyjną; konkursy i przetargi zostają bez zmian. Siła źródła w segmencie to ocena z prezentacji — obok widać, co mówią dane."
       />
       <SourcesNav active="przeglad" />
 
       <Card
         title="Które źródło działa w którym segmencie"
-        description={`Kropki: ocena AdviseYou (3 = główne źródło, 0 = nie działa) · liczby: szanse z ${year.label}`}
+        description={`Kropki: siła źródła (0–3) · liczby: szanse z ${year.label} · prowadzi wspólnik ds. komercji, chyba że zaznaczono`}
         padded={false}
       >
         <div className="overflow-x-auto">
@@ -70,9 +67,7 @@ export default async function SourcesPage() {
                       ) : (
                         <span className="font-semibold">{LEAD_SOURCE_LABEL[s]}</span>
                       )}
-                      <span className="block text-[11.5px] text-muted">
-                        {NEW_LEAD_SOURCES.includes(s) ? "nowe źródło · " : ""}prowadzi: {p.leads}
-                      </span>
+                      {p.leads !== "Wspólnik ds. komercji" && <span className="block text-[11.5px] text-muted">prowadzi: {p.leads}</span>}
                     </td>
                     {SEGMENTS.map((seg) => (
                       <td key={seg} className="text-center">
@@ -92,10 +87,6 @@ export default async function SourcesPage() {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-line px-5 py-3 text-[11.5px] text-muted">
-          Ocena siły źródeł do weryfikacji po dwóch kwartałach — gdy liczby w kolumnie segmentu rozchodzą się z kropkami, warto
-          wrócić do alokacji czasu wspólnika.
-        </p>
       </Card>
 
       <Card className="mt-6" title={`Wyniki źródeł · ${year.label}`} description="Według daty leada" padded={false}>
@@ -135,23 +126,9 @@ export default async function SourcesPage() {
           </table>
         </div>
         <p className="border-t border-line px-5 py-3 text-[11.5px] text-muted">
-          Skuteczność = wygrane / (wygrane + przegrane + rezygnacje). „—” oznacza brak zamkniętych szans, nie zero.
+          Skuteczność = wygrane / zamknięte (wygrane, przegrane, rezygnacje).
         </p>
       </Card>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {NEW_LEAD_SOURCES.map((s) => (
-          <Link
-            key={s}
-            href={SOURCE_PROFILE[s].href ?? "/sources"}
-            className="rounded-[3px] border border-line bg-surface p-4 hover:border-ink"
-          >
-            <p className="eyebrow">Przestrzeń robocza</p>
-            <p className="mt-1.5 text-[14px] font-semibold">{LEAD_SOURCE_LABEL[s]}</p>
-            <p className="mt-1 text-[12px] leading-snug text-ink-soft">{SOURCE_PROFILE[s].funnelRole}</p>
-          </Link>
-        ))}
-      </div>
     </>
   );
 }

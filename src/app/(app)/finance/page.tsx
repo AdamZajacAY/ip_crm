@@ -68,22 +68,22 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
         />
       </div>
 
-      <Card title="Najważniejsze punkty" description="Wnioski liczone z budżetu i pipeline'u przy każdym otwarciu" className="mt-6">
-        <ul className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-          {points.map((pt) => (
-            <li key={pt.title} className="flex gap-3">
-              <ToneIcon tone={pt.tone} />
-              <div>
-                <p className="text-[13.5px] font-semibold leading-snug">{pt.title}</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-soft">{pt.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+      <Card title="Najważniejsze punkty" className="mt-6">
+        <PointList points={points.slice(0, TOP_POINTS)} />
+        {points.length > TOP_POINTS && (
+          <details className="mt-4 border-t border-line pt-3">
+            <summary className="cursor-pointer text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+              Pozostałe punkty ({points.length - TOP_POINTS})
+            </summary>
+            <div className="mt-4">
+              <PointList points={points.slice(TOP_POINTS)} />
+            </div>
+          </details>
+        )}
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Wpływy i koszty" description="Model kasowy: przychód = wpływ od klienta w danym miesiącu">
+        <Card title="Wpływy i koszty" description="Według miesiąca wpływu od klienta">
           <MonthlyFlowChart months={r.months} />
         </Card>
         <Card
@@ -95,7 +95,7 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card title="Scenariusze" description="Ten sam budżet przy różnych założeniach — kliknij, żeby przełączyć cały moduł" padded={false}>
+        <Card title="Scenariusze" description="Kliknij, żeby przełączyć cały moduł" padded={false}>
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
@@ -236,5 +236,24 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
         )}
       </Card>
     </FinanceShell>
+  );
+}
+
+/** Na przeglądzie widać kilka pierwszych wniosków; resztę rozwija się na żądanie. */
+const TOP_POINTS = 4;
+
+function PointList({ points }: { points: { title: string; text: string; tone: Parameters<typeof ToneIcon>[0]["tone"] }[] }) {
+  return (
+    <ul className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+      {points.map((pt) => (
+        <li key={pt.title} className="flex gap-3">
+          <ToneIcon tone={pt.tone} />
+          <div>
+            <p className="text-[13.5px] font-semibold leading-snug">{pt.title}</p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-soft">{pt.text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

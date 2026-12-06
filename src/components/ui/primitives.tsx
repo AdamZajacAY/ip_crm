@@ -157,8 +157,28 @@ export function Meter({
 }
 
 /** Kafelek wskaźnika: etykieta, wartość, cel, miernik, status. */
-export function KpiTile({ kpi, href, compactLabel }: { kpi: KpiResult; href?: string; compactLabel?: string }) {
+export function KpiTile({
+  kpi,
+  href,
+  compactLabel,
+  hidePeriod = false,
+}: {
+  kpi: KpiResult;
+  href?: string;
+  compactLabel?: string;
+  /** Okres podany już raz nad kafelkami (np. „tydzień 30 lis – 6 gru”). */
+  hidePeriod?: boolean;
+}) {
   const { def } = kpi;
+  const footer = [
+    hidePeriod ? null : kpi.period,
+    kpi.detail,
+    (def.kind === "CUMULATIVE" || def.kind === "BUILDUP") && kpi.expected < kpi.target
+      ? `tempo: ${formatKpiValue(def.unit, kpi.expected)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const body = (
     <div className="flex h-full flex-col gap-2.5 rounded-[3px] border border-line bg-surface p-4 transition-colors hover:border-ink">
       <div className="flex items-start justify-between gap-2">
@@ -178,13 +198,7 @@ export function KpiTile({ kpi, href, compactLabel }: { kpi: KpiResult; href?: st
         status={kpi.status}
         label={def.label}
       />
-      <p className="text-[11.5px] text-muted">
-        {kpi.period}
-        {kpi.detail ? ` · ${kpi.detail}` : ""}
-        {(def.kind === "CUMULATIVE" || def.kind === "BUILDUP") && kpi.expected < kpi.target
-          ? ` · tempo: ${formatKpiValue(def.unit, kpi.expected)}`
-          : ""}
-      </p>
+      {footer && <p className="text-[11.5px] text-muted">{footer}</p>}
     </div>
   );
   return href ? (

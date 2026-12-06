@@ -29,9 +29,8 @@ export default async function AdminPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Administracja"
         title="Użytkownicy i dostęp"
-        description="Konta nie są usuwane — dezaktywacja zachowuje historię i od razu wylogowuje. Konto byłego pracownika po zakończeniu współpracy można zanonimizować. Ostatnie aktywne konto administratora jest chronione."
+        description="Kont się nie usuwa: dezaktywacja wylogowuje i zachowuje historię."
         actions={
           <FormDialog
             title="Nowe konto"
