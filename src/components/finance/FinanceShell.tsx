@@ -6,10 +6,11 @@ import type { Tone } from "@/lib/finance/insights";
 import { BASE_SCENARIO, PRESET_SCENARIOS, sameScenario, scenarioToQuery, type PresetKey, type Scenario } from "@/lib/finance/model";
 import { formatDateTime } from "@/lib/format";
 
-export type FinanceTab = "przeglad" | "prognoza" | "budzety" | "projekty" | "koszty" | "kontrola" | "import";
+export type FinanceTab = "przeglad" | "wynik" | "prognoza" | "budzety" | "projekty" | "koszty" | "kontrola" | "import";
 
 const TABS: { key: FinanceTab; path: string; label: string; scenario: boolean }[] = [
   { key: "przeglad", path: "/finance", label: "Przegląd", scenario: true },
+  { key: "wynik", path: "/finance/wynik", label: "Wynik i wskaźniki", scenario: true },
   { key: "prognoza", path: "/finance/prognoza", label: "Prognoza i scenariusze", scenario: true },
   { key: "budzety", path: "/finance/budzety", label: "Budżety", scenario: false },
   { key: "projekty", path: "/finance/projekty", label: "Projekty i pipeline", scenario: true },
@@ -113,12 +114,12 @@ function ScenarioBar({ path, year, scenario, preset }: { path: string; year: num
         {(Object.keys(PRESET_SCENARIOS) as PresetKey[]).map((k) =>
           chip(
             preset === k,
-            financeHref(path, year, { ...PRESET_SCENARIOS[k].scenario, netOfVat: scenario.netOfVat }),
+            financeHref(path, year, PRESET_SCENARIOS[k].scenario),
             PRESET_SCENARIOS[k].label,
             PRESET_SCENARIOS[k].hint,
           ),
         )}
-        {!preset && !sameScenario(scenario, { ...BASE_SCENARIO, netOfVat: scenario.netOfVat }) && <Pill tone="outline">własny</Pill>}
+        {!preset && !sameScenario(scenario, BASE_SCENARIO) && <Pill tone="outline">własny</Pill>}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <span className="eyebrow mr-1">Opóźnienie płatności</span>
@@ -130,11 +131,6 @@ function ScenarioBar({ path, year, scenario, preset }: { path: string; year: num
         {chip(nowe === "50", link({ newFactor: 0.5, newCertain: false }), "½ szansy")}
         {chip(nowe === "100", link({ newFactor: 1, newCertain: false }), "jak w budżecie")}
         {chip(nowe === "pewne", link({ newCertain: true }), "pewne")}
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <span className="eyebrow mr-1">Kwoty</span>
-        {chip(!scenario.netOfVat, link({ netOfVat: false }), "jak w arkuszu")}
-        {chip(scenario.netOfVat, link({ netOfVat: true }), "netto (÷1,23 przy VAT)")}
       </div>
     </div>
   );

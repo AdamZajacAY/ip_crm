@@ -36,19 +36,14 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
   const { result: r, prediction: p, points, actuals, presets } = view;
   const t = r.totals;
   const base = presets.find((s) => s.key === "BAZOWY");
-  const marginTone = t.margin === null ? "info" : t.margin >= r.target.margin ? "good" : t.margin >= 0 ? "warn" : "crit";
+  const marginTone = t.ebitMargin === null ? "info" : t.ebitMargin >= r.target.margin ? "good" : t.ebitMargin >= 0 ? "warn" : "crit";
 
   return (
     <FinanceShell tab="przeglad" {...shell}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Wpływy w roku" value={zlc(t.revenue)} hint={`plan wg umów ${zlc(t.plan)}`} />
-        <Stat label="Koszty w roku" value={zlc(t.costs)} hint={`${zlc(t.costs / 12)} miesięcznie`} />
-        <Stat
-          label="Wynik"
-          value={zlc(t.profit)}
-          hint={`marża ${pct(t.margin)} · cel ${pct(r.target.margin)}`}
-          tone={marginTone}
-        />
+        <Stat label="Przychody netto" value={zlc(t.revenue)} hint={`plan wg umów ${zlc(t.plan)}`} />
+        <Stat label="EBITDA" value={zlc(t.ebitda)} hint={`marża ${pct(t.ebitdaMargin)}`} tone={t.ebitda < 0 ? "crit" : "good"} />
+        <Stat label="EBIT" value={zlc(t.ebit)} hint={`marża ${pct(t.ebitMargin)} · cel ${pct(r.target.margin)}`} tone={marginTone} />
         <Stat
           label="Najniższe saldo gotówki"
           value={zlc(r.cash.min)}
@@ -56,16 +51,12 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
           tone={r.cash.min < 0 ? "crit" : "good"}
         />
         <Stat
-          label="Luka do celu marży"
+          label="Luka do celu marży EBIT"
           value={r.target.gap > 0 ? zlc(r.target.gap) : "brak"}
           hint={`potrzeba ${zlc(r.target.requiredRevenue)} przychodów`}
           tone={r.target.gap > 0 ? "warn" : "good"}
         />
-        <Stat
-          label="Przesunięte na kolejny rok"
-          value={zlc(t.movedNextYear)}
-          hint={p.delaySensitivity > 0 ? `+1 mies. opóźnienia = ${zlc(p.delaySensitivity)}` : "opóźnienia płatności"}
-        />
+        <Stat label="Wynik netto" value={zlc(t.profit)} hint={`marża ${pct(t.margin)}`} tone={t.profit < 0 ? "crit" : "good"} />
       </div>
 
       <Card title="Najważniejsze punkty" className="mt-6">
@@ -83,7 +74,15 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Wpływy i koszty" description="Według miesiąca wpływu od klienta">
+        <Card
+          title="Przychody i koszty"
+          description="Netto, według miesiąca wpływu od klienta"
+          action={
+            <Link href={financeHref("/finance/wynik", view.year, r.scenario)} className="link text-[12.5px]">
+              Rachunek wyników →
+            </Link>
+          }
+        >
           <MonthlyFlowChart months={r.months} />
         </Card>
         <Card
@@ -101,9 +100,9 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
               <thead>
                 <tr>
                   <th>Scenariusz</th>
-                  <th className="num">Wpływy</th>
-                  <th className="num">Wynik</th>
-                  <th className="num">Marża</th>
+                  <th className="num">Przychody</th>
+                  <th className="num">EBIT</th>
+                  <th className="num">Wynik netto</th>
                   <th className="num">Najniższe saldo</th>
                   <th className="num">Na kolejny rok</th>
                 </tr>
@@ -121,8 +120,11 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
                       </span>
                     </td>
                     <td className="num">{zlc(s.result.totals.revenue)}</td>
+                    <td className="num">
+                      {zlc(s.result.totals.ebit)}
+                      <span className="block text-[11px] text-muted">{pct(s.result.totals.ebitMargin)}</span>
+                    </td>
                     <td className="num">{zlc(s.result.totals.profit)}</td>
-                    <td className="num">{pct(s.result.totals.margin)}</td>
                     <td className="num">
                       {zlc(s.result.cash.min)}
                       <span className="block text-[11px] text-muted">{MONTHS[s.result.cash.minMonth - 1]}</span>

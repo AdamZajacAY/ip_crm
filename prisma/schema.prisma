@@ -658,6 +658,12 @@ model FinanceBudget {
   /// Premie za poprzedni rok wypłacane w tym roku (gotówka, koszt w poprzednim roku)
   priorBonuses       Float     @default(0)
   priorBonusMonth    Int       @default(3)
+  /// Amortyzacja roczna (PLN). Null = nie wpisano — EBIT liczony jak EBITDA, zgłaszane w kontroli danych
+  depreciationAnnual Float?
+  /// Odsetki od kredytów rocznie (PLN). Null = nie wpisano — ostrożnie całe raty jako koszt finansowy
+  loanInterestAnnual Float?
+  /// Stawka CIT, np. 0.09. Null = nie wpisano — przyjęte 9% (mały podatnik)
+  citRate            Float?
 
   /// XLSX | CSV | DYSK_GOOGLE
   sourceKind   String?

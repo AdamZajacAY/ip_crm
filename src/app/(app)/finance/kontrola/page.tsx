@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { FinanceShell, ToneIcon } from "@/components/finance/FinanceShell";
+import { FinanceShell, ToneIcon, financeHref } from "@/components/finance/FinanceShell";
 import { Card, EmptyState, Pill } from "@/components/ui/primitives";
 import { plural } from "@/lib/finance/dict";
-import { computeBudget, BASE_SCENARIO } from "@/lib/finance/model";
+import { computeBudget, BASE_SCENARIO, SHEET_LOGIC } from "@/lib/finance/model";
 import type { Check } from "@/lib/finance/insights";
 import { formatMoney } from "@/lib/format";
 import { financePage, type FinanceSearch } from "@/server/finance/page";
@@ -31,8 +31,8 @@ export default async function FinanceChecksPage({ searchParams }: { searchParams
 
   const checks = view.checks;
   const notes = view.budget.notes;
-  // Uzgodnienie zawsze w scenariuszu bazowym — tak liczy arkusz.
-  const base = computeBudget(view.budget.input, BASE_SCENARIO);
+  // Uzgodnienie w scenariuszu bazowym i logiką arkusza (z jego błędami) — zgodność = import kompletny.
+  const base = computeBudget(view.budget.input, BASE_SCENARIO, SHEET_LOGIC);
   const sheet = notes?.sheetTotals;
   const recon: [string, number | null | undefined, number][] = sheet
     ? [
@@ -66,7 +66,17 @@ export default async function FinanceChecksPage({ searchParams }: { searchParams
       </div>
 
       {recon.length > 0 && (
-        <Card title="Uzgodnienie: arkusz a CRM" className="mb-6" padded={false} description="Sumy roczne z zakładki Budżet wobec wyliczenia CRM (scenariusz bazowy)">
+        <Card
+          title="Uzgodnienie: arkusz a CRM"
+          className="mb-6"
+          padded={false}
+          description="CRM liczy tu logiką arkusza — zgodność oznacza, że import jest kompletny"
+          action={
+            <Link href={financeHref("/finance/wynik", view.year)} className="link text-[12.5px]">
+              Poprawiony wynik →
+            </Link>
+          }
+        >
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>

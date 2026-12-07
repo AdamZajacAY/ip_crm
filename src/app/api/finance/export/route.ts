@@ -3,7 +3,8 @@ import { ApiError, withAuth } from "@/server/api";
 import { audit } from "@/server/services/audit";
 import { categoryBudgets } from "@/lib/finance/budgets";
 import { csvResponse } from "@/server/csv";
-import { exportBudgetsCsv, exportCsv } from "@/server/finance/csv";
+import { exportBudgetsCsv, exportCsv, exportResultCsv } from "@/server/finance/csv";
+import { computeBudget, scenarioFromParams } from "@/lib/finance/model";
 import { loadBudget, loadLineOverrides } from "@/server/finance/store";
 
 /**
@@ -13,7 +14,7 @@ import { loadBudget, loadLineOverrides } from "@/server/finance/store";
  */
 export const GET = withAuth("finance", async (user, req) => {
   const url = new URL(req.url);
-  const table = url.searchParams.get("tabela") as CsvTable | "budzety";
+  const table = url.searchParams.get("tabela") as CsvTable | "budzety" | "wynik";
   const year = Number(url.searchParams.get("rok"));
   const budget = Number.isInteger(year) && year > 0 ? await loadBudget(year) : null;
   if (table === "budzety") {
@@ -21,6 +22,12 @@ export const GET = withAuth("finance", async (user, req) => {
     if (!budget) throw new ApiError(404, "Nie ma budżetu tego roku.");
     const b = categoryBudgets(budget.input, await loadLineOverrides(budget.id));
     return csvResponse(exportBudgetsCsv(b), `budzet-${year}-kategorie.csv`);
+  }
+  if (table === "wynik") {
+    if (!budget) throw new ApiError(404, "Nie ma budżetu tego roku.");
+    const { scenario } = scenarioFromParams(Object.fromEntries(url.searchParams));
+    const result = computeBudget(budget.input, scenario);
+    return csvResponse(exportResultCsv(result, budget.input.assumptions.subcontractorShare), `budzet-${year}-wynik.csv`);
   }
   if (!CSV_TABLES.includes(table)) throw new ApiError(422, "Nieznana tabela.");
   if (budget && table === "zespol") await audit(user.id, "EXPORT", "finance_budget", String(year), { table });

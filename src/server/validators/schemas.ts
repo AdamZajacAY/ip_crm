@@ -415,6 +415,15 @@ export const driveSyncSchema = z.object({
 });
 
 /** Budżet kategorii ustalony przez zarząd (kwota roczna + rozkład na miesiące). */
+/** Założenia do rachunku wyników wpisywane w CRM. Puste pole = nie wpisano (nieznane to nie zero). */
+export const resultAssumptionsSchema = z.object({
+  year: budgetYear,
+  depreciationAnnual: z.number().min(0, "Amortyzacja nie może być ujemna").max(1_000_000_000).nullable(),
+  loanInterestAnnual: z.number().min(0, "Odsetki nie mogą być ujemne").max(1_000_000_000).nullable(),
+  /** W procentach, np. 9 */
+  citPercent: z.number().min(0, "Stawka nie może być ujemna").max(50, "Stawka CIT powyżej 50% to raczej pomyłka").nullable(),
+});
+
 export const categoryBudgetSchema = z.object({
   year: budgetYear,
   line: z.enum(BUDGET_LINES),

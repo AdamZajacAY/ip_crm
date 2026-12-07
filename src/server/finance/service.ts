@@ -154,7 +154,7 @@ export async function financeView(params: { year?: number; scenario: Scenario })
   const presets = (Object.keys(PRESET_SCENARIOS) as PresetKey[]).map((key) => ({
     key,
     ...PRESET_SCENARIOS[key],
-    result: computeBudget(budget.input, { ...PRESET_SCENARIOS[key].scenario, netOfVat: params.scenario.netOfVat }),
+    result: computeBudget(budget.input, PRESET_SCENARIOS[key].scenario),
   }));
   const prediction = predict(budget.input, result, opps);
   return {

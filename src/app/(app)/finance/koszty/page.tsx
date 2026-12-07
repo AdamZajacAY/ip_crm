@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BarList } from "@/components/charts/charts";
 import { FinanceShell, Stat, financeHref } from "@/components/finance/FinanceShell";
+import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, EmptyState, Pill } from "@/components/ui/primitives";
 import {
   AMOUNT_FLAG_LABEL,
@@ -11,7 +12,7 @@ import {
   MONTH_NAME,
   type AmountFlag,
 } from "@/lib/finance/dict";
-import { hasEmployerOnCost } from "@/lib/finance/model";
+import { DEFAULT_CIT_RATE, fixedCostAmount, hasEmployerOnCost } from "@/lib/finance/model";
 import { formatMoney } from "@/lib/format";
 import { financePage, type FinanceSearch } from "@/server/finance/page";
 
@@ -46,11 +47,13 @@ export default async function FinanceCostsPage({ searchParams }: { searchParams:
     { key: "payroll", label: "Wynagrodzenia z narzutami", value: t.payroll },
     { key: "bonus", label: "Premie roczne", value: t.bonusAccrual },
     { key: "sub", label: "Podwykonawcy (branże)", value: t.subcontractors },
-    ...COST_CATEGORIES.map((c) => ({ key: c, label: COST_CATEGORY_LABEL[c], value: r.fixedByCategory[c] * 12 })),
+    ...COST_CATEGORIES.filter((c) => c !== "KREDYTY").map((c) => ({ key: c, label: COST_CATEGORY_LABEL[c], value: r.fixedByCategory[c] * 12 })),
+    { key: "odsetki", label: "Odsetki od kredytów", value: t.interest },
+    { key: "amortyzacja", label: "Amortyzacja", value: t.depreciation },
   ].sort((x, y) => y.value - x.value);
 
   const params: [string, string][] = [
-    ["Docelowa marża", pct(a.targetMargin)],
+    ["Docelowa marża EBIT", pct(a.targetMargin)],
     ["Saldo gotówki na 1 stycznia", a.openingCash === null ? "nie wpisano" : zl(a.openingCash)],
     ["Dodatkowe opóźnienie płatności", `${a.extraDelayMonths} mies.`],
     ["Podwykonawcy", `${pct(a.subcontractorShare)} wpływów`],
@@ -58,14 +61,17 @@ export default async function FinanceCostsPage({ searchParams }: { searchParams:
     ["Podwyżka", a.raisePct ? `${pct(a.raisePct)} od ${MONTH_GEN[a.raiseFromMonth - 1]}` : "brak"],
     ["Wypłata premii rocznych", MONTH_NAME[a.bonusPayMonth - 1]],
     ["Premie za poprzedni rok", a.priorBonuses ? `${zl(a.priorBonuses)} (${MONTH_NAME[a.priorBonusMonth - 1]})` : "brak"],
+    ["Amortyzacja roczna", a.depreciationAnnual === null ? "nie wpisano (0 zł)" : zl(a.depreciationAnnual)],
+    ["Odsetki od kredytów rocznie", a.loanInterestAnnual === null ? "nie wpisano (całe raty)" : zl(a.loanInterestAnnual)],
+    ["Stawka CIT", a.citRate === null ? `nie wpisano (${pct(DEFAULT_CIT_RATE)})` : pct(a.citRate)],
   ];
 
   return (
     <FinanceShell tab="koszty" {...shell}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Koszty w roku" value={zlc(t.costs)} hint={`${zlc(t.costs / 12)} miesięcznie`} />
+        <Stat label="Koszty w roku" value={zlc(t.costs)} hint="netto, bez rat kredytów i CIT" />
         <Stat label="Wynagrodzenia i premie" value={zlc(t.payroll + t.bonusAccrual)} hint={`${pct((t.payroll + t.bonusAccrual) / (t.costs || 1))} kosztów`} />
-        <Stat label="Koszty stałe miesięcznie" value={zlc(fixedMonthly)} hint={`${input.fixedCosts.length} pozycji`} />
+        <Stat label="Koszty operacyjne miesięcznie" value={zlc(fixedMonthly)} hint={`raty kredytów osobno: ${zlc(t.loanService / 12)}`} />
         <Stat
           label="Zespół"
           value={`${r.team.headcountEnd} os.`}
@@ -96,7 +102,34 @@ export default async function FinanceCostsPage({ searchParams }: { searchParams:
               </p>
             ))}
         </Card>
-        <Card title="Założenia budżetu" padded={false}>
+        <Card
+          title="Założenia budżetu"
+          padded={false}
+          action={
+            <FormDialog
+              title="Założenia do wyniku"
+              trigger="Amortyzacja, odsetki, CIT"
+              triggerVariant="secondary"
+              triggerSize="sm"
+              description="Arkusz ich nie ma. Kwoty roczne poda księgowość; puste pole = nie wpisano. Import arkusza nadpisze je tylko wtedy, gdy plik ma te wiersze w zakładce Założenia."
+              fields={[
+                { name: "year", type: "hidden" },
+                { name: "depreciationAnnual", label: "Amortyzacja roczna (zł)", type: "number", hint: "0, jeśli firma nie ma środków trwałych" },
+                { name: "loanInterestAnnual", label: "Odsetki od kredytów rocznie (zł)", type: "number", hint: "z harmonogramu spłaty — bez spłaty kapitału" },
+                { name: "citPercent", label: "Stawka CIT (%)", type: "number", hint: "9 — mały podatnik, 19 — stawka podstawowa" },
+              ]}
+              initial={{
+                year: input.assumptions.year,
+                depreciationAnnual: a.depreciationAnnual ?? "",
+                loanInterestAnnual: a.loanInterestAnnual ?? "",
+                citPercent: a.citRate === null ? "" : Math.round(a.citRate * 10000) / 100,
+              }}
+              url="/api/finance/assumptions"
+              method="PATCH"
+              successMessage="Założenia zapisane"
+            />
+          }
+        >
           <table className="tbl">
             <tbody>
               {params.map(([k, v]) => (
@@ -110,42 +143,55 @@ export default async function FinanceCostsPage({ searchParams }: { searchParams:
         </Card>
       </div>
 
-      <Card title="Koszty stałe" className="mt-6" padded={false} description="Pozycje z zakładki Założenia. Suma kategorii liczona z pozycji, nie z formuł arkusza.">
+      <Card title="Koszty stałe" className="mt-6" padded={false} description="W wyniku netto: VAT odliczany (samochody — połowa), raty kredytów poza kosztami">
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead>
               <tr>
                 <th>Kategoria / pozycja</th>
-                <th className="num">Miesięcznie</th>
-                <th className="num">Rocznie</th>
+                <th className="num">Arkusz / mies.</th>
+                <th className="num">W wyniku / mies.</th>
+                <th className="num">W wyniku rocznie</th>
                 <th>Uwagi</th>
               </tr>
             </thead>
             <tbody>
               {COST_CATEGORIES.map((c) => {
                 const items = input.fixedCosts.filter((f) => f.category === c);
+                const loan = c === "KREDYTY";
+                const sheetSum = items.reduce((sum, f) => sum + f.monthlyAmount, 0);
                 return [
                   <tr key={c}>
                     <td className="font-semibold">{COST_CATEGORY_LABEL[c]}</td>
-                    <td className="num font-semibold">{zl(r.fixedByCategory[c])}</td>
-                    <td className="num font-semibold">{zl(r.fixedByCategory[c] * 12)}</td>
-                    <td>{items.length === 0 && <span className="text-[12px] text-muted">brak pozycji</span>}</td>
+                    <td className="num font-semibold">{zl(sheetSum)}</td>
+                    <td className="num font-semibold">{loan ? "—" : zl(r.fixedByCategory[c])}</td>
+                    <td className="num font-semibold">{loan ? "—" : zl(r.fixedByCategory[c] * 12)}</td>
+                    <td>
+                      {items.length === 0 && <span className="text-[12px] text-muted">brak pozycji</span>}
+                      {loan && items.length > 0 && (
+                        <span className="text-[12px] text-muted">raty poza kosztami — w wyniku odsetki ({zl(t.interest)} rocznie)</span>
+                      )}
+                    </td>
                   </tr>,
-                  ...items.map((f, i) => (
-                    <tr key={`${c}-${i}`}>
-                      <td className="pl-6 text-ink-soft">{f.name}</td>
-                      <td className="num">{zl(f.monthlyAmount)}</td>
-                      <td className="num">{zl(f.monthlyAmount * 12)}</td>
-                      <td className="space-x-1">
-                        {f.flags.map((fl) => (
-                          <Pill key={fl} tone="warn">
-                            ! {AMOUNT_FLAG_LABEL[fl as AmountFlag] ?? fl}
-                          </Pill>
-                        ))}
-                        {/kredyt|rata/i.test(f.name) && <Pill tone="warn">! spłata kapitału to nie koszt</Pill>}
-                      </td>
-                    </tr>
-                  )),
+                  ...items.map((f, i) => {
+                    const inResult = fixedCostAmount(f);
+                    return (
+                      <tr key={`${c}-${i}`}>
+                        <td className="pl-6 text-ink-soft">{f.name}</td>
+                        <td className="num">{zl(f.monthlyAmount)}</td>
+                        <td className="num">{loan ? "—" : zl(inResult)}</td>
+                        <td className="num">{loan ? "—" : zl(inResult * 12)}</td>
+                        <td className="space-x-1">
+                          {f.flags.map((fl) => (
+                            <Pill key={fl} tone="outline">
+                              {AMOUNT_FLAG_LABEL[fl as AmountFlag] ?? fl}
+                              {fl === "VAT" ? (c === "SAMOCHODY" ? " → netto + ½ VAT" : " → netto") : ""}
+                            </Pill>
+                          ))}
+                        </td>
+                      </tr>
+                    );
+                  }),
                 ];
               })}
             </tbody>
@@ -170,7 +216,7 @@ export default async function FinanceCostsPage({ searchParams }: { searchParams:
                 <th className="num">Od miesiąca</th>
                 <th className="num">Premia</th>
                 <th className="num">Koszt roczny</th>
-                <th className="num">Premia z narzutem</th>
+                <th className="num">Premia (koszt)</th>
               </tr>
             </thead>
             <tbody>

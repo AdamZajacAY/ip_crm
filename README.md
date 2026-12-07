@@ -132,6 +132,27 @@ a zakładka **Kontrola danych** pokazuje, gdzie arkusz liczy inaczej.
 Moduł widzą tylko role **Wspólnik** i **Administrator** (w środku są wynagrodzenia). Imiona i nazwiska z zakładki
 „Zespół” są przy imporcie zamieniane na „Osoba 1, Osoba 2…”, chyba że zaznaczysz „Zachowaj imiona i nazwiska”.
 
+### Wynik i wskaźniki (EBITDA, EBIT, wynik netto)
+
+Zakładka **Finanse → Wynik i wskaźniki** pokazuje rachunek wyników (kwartały i rok, kwoty netto):
+przychody → marża na projektach → **EBITDA** → amortyzacja → **EBIT** → odsetki → wynik przed opodatkowaniem →
+CIT → **wynik netto**; do tego przepływy pieniężne (operacyjne i raty kredytów), wskaźniki z wzorami (marże, wskaźnik
+płacowy, przychód na etat, próg rentowności, margines bezpieczeństwa, DSCR, zapotrzebowanie na gotówkę) i CSV z miesiącami.
+
+CRM poprawia logikę arkusza — tabela „Od wyniku arkusza do wyniku CRM” pokazuje, ile zmienia każda poprawka:
+
+- kwoty pomnożone w arkuszu przez 1,23 liczone **netto** (VAT należy do urzędu; przy samochodach osobowych połowa VAT
+  zostaje kosztem),
+- **premie** = % rocznego kosztu wynagrodzenia (arkusz liczył podwyżkę od stycznia i pomijał narzut przy UoP + UoD),
+- **raty kredytów** poza kosztami operacyjnymi — w wyniku tylko odsetki, kapitał tylko w gotówce,
+- **amortyzacja** i **CIT** (zaliczki od dochodu narastająco, przy stracie 0 zł).
+
+Amortyzację, odsetki i stawkę CIT wpisuje zarząd: **Koszty i zespół → Założenia budżetu → Amortyzacja, odsetki, CIT**.
+Dopóki ich nie ma, CRM przyjmuje: amortyzacja 0 zł, odsetki = całe raty (ostrożnie), CIT 9% — i zgłasza to w Kontroli
+danych. Import arkusza nadpisze je tylko wtedy, gdy zakładka Założenia ma wiersze „Amortyzacja”, „Odsetki”, „Stawka CIT”.
+Cel marży (domyślnie 15%) dotyczy marży EBIT. Uzgodnienie z arkuszem w Kontroli danych liczy dalej logiką arkusza —
+zgodność sum oznacza, że import jest kompletny.
+
 ### Kategorie i budżety
 
 Wszystkie wydatki mają jedną listę kategorii — tę samą w zakładkach Koszty, Budżety, w CSV i w wykonaniu:
@@ -142,7 +163,7 @@ Pozycje arkusza CRM przypisuje do kategorii sam, po nazwie (np. „BMW”, „pa
 
 Zakładka **Finanse → Budżety** pokazuje budżet roku w tych kategoriach:
 
-1. **Plan z danych** — CRM liczy go sam z arkusza (scenariusz bazowy, kasowo: premie w miesiącu wypłaty,
+1. **Plan z danych** — CRM liczy go sam z arkusza (scenariusz bazowy, kwoty netto, kasowo: premie w miesiącu wypłaty,
    raty kredytów jako wydatek, podwykonawcy jako udział w budżecie wpływów).
 2. **Budżet** — jeśli zarząd nie zdecydował inaczej, równa się planowi. Żeby ustalić własną kwotę: przycisk **Zmień**
    przy kategorii → kwota roczna, rozkład na miesiące (jak w planie albo równo), krótkie uzasadnienie → **Zapisz budżet**.
@@ -318,7 +339,7 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 - `src/server/services/privacy.ts` — anonimizacja, eksport, sprzeciw, lista wykluczeń, przegląd retencji
 - `src/server/services/password.ts`, `totp.ts`, `twoFactor.ts`, `crypto.ts` — hasła, 2FA, szyfrowanie sekretów
 - `src/server/api.ts` — bramka API (logowanie, uprawnienia, CSRF, limit rozmiaru zapytań)
-- `src/lib/finance/model.ts` — model budżetu (wpływy, koszty, saldo, scenariusze); `insights.ts` — najważniejsze punkty,
+- `src/lib/finance/model.ts` — model budżetu (rachunek wyników, gotówka, scenariusze, poprawki wobec arkusza `Fixes`); `ratios.ts` — sprawozdania i wskaźniki; `insights.ts` — najważniejsze punkty,
   predykcja i kontrola danych; `budgets.ts` — budżety kategorii (plan z danych, decyzje zarządu, wykonanie);
   `dict.ts` — słowniki, w tym lista kategorii i reguły przypisania pozycji do kategorii
 - `src/server/finance/` — odczyt .xlsx bez zewnętrznej biblioteki (`xlsx.ts`, `workbook.ts`), CSV (`csv.ts`),

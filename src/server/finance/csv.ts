@@ -14,7 +14,8 @@ import {
   type CsvTable,
   type Product,
 } from "@/lib/finance/dict";
-import type { ActualInput, BudgetAssumptions, BudgetInput, FixedCostInput, ProjectInput, TeamInput } from "@/lib/finance/model";
+import type { ActualInput, BudgetAssumptions, BudgetInput, BudgetResult, FixedCostInput, ProjectInput, TeamInput } from "@/lib/finance/model";
+import { cashFlowStatement, incomeStatement, indicators, periodValue, type StatementRow } from "@/lib/finance/ratios";
 import type { CategoryBudgets } from "@/lib/finance/budgets";
 import { assumptionKey, assumptionValue, parseContractForm, parseStatus } from "@/server/finance/workbook";
 import { CsvError, csvCell, csvHeader, parseCsv, toCsv } from "@/server/csv";
@@ -277,7 +278,7 @@ export function exportCsv(table: CsvTable, input: BudgetInput | null): string {
       const a = input?.assumptions;
       return toCsv([
         ["Parametr", "Wartość"],
-        ["Docelowa marża (zysk / przychody)", a ? pct(a.targetMargin) : null],
+        ["Docelowa marża EBIT (EBIT / przychody)", a ? pct(a.targetMargin) : null],
         ["Saldo gotówki na 1 stycznia", a?.openingCash ?? null],
         ["Dodatkowe opóźnienie wszystkich płatności (mies.)", a?.extraDelayMonths ?? null],
         ["Podwykonawcy (branże) — % przychodów", a ? pct(a.subcontractorShare) : null],
@@ -287,6 +288,9 @@ export function exportCsv(table: CsvTable, input: BudgetInput | null): string {
         ["Miesiąc wypłaty premii rocznych (1–12)", a?.bonusPayMonth ?? null],
         ["Premie za poprzedni rok wypłacane w tym roku (PLN)", a?.priorBonuses ?? null],
         ["Miesiąc wypłaty premii za poprzedni rok (1–12)", a?.priorBonusMonth ?? null],
+        ["Amortyzacja roczna (PLN)", a?.depreciationAnnual ?? null],
+        ["Odsetki od kredytów rocznie (PLN)", a?.loanInterestAnnual ?? null],
+        ["Stawka CIT", a?.citRate !== null && a?.citRate !== undefined ? pct(a.citRate) : null],
       ]);
     }
     case "wykonanie":
@@ -313,3 +317,19 @@ export function exportBudgetsCsv(b: CategoryBudgets): string {
   ]);
 }
 
+/** Rachunek wyników, przepływy pieniężne i wskaźniki — miesiące i rok, kwoty netto w złotych. */
+export function exportResultCsv(result: BudgetResult, subcontractorShare: number): string {
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const block = (title: string, rows: StatementRow[]) => [
+    [title, ...MONTHS, "Rok"],
+    ...rows.map((row) => [row.label, ...result.months.map((m) => r2(row.value(m))), r2(periodValue(row, result.months))]),
+  ];
+  return toCsv([
+    ...block("Rachunek wyników (zł, netto)", incomeStatement(result)),
+    [],
+    ...block("Przepływy pieniężne (zł)", cashFlowStatement(result)),
+    [],
+    ["Wskaźnik", "Wartość", "Ocena", "Jak liczony"],
+    ...indicators(result, subcontractorShare).map((i) => [i.label, i.value, i.verdict ?? "", i.formula]),
+  ]);
+}

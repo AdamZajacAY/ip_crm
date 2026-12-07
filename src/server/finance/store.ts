@@ -4,6 +4,7 @@ import type { ActualKind, BudgetDistribution, BudgetLine, ContractForm, CostCate
 import type { LineOverride } from "@/lib/finance/budgets";
 import {
   DEFAULT_ASSUMPTIONS,
+  RESULT_ASSUMPTIONS,
   type BudgetAssumptions,
   type BudgetInput,
   type FixedCostInput,
@@ -74,6 +75,9 @@ export async function loadBudget(year: number): Promise<StoredBudget | null> {
     bonusPayMonth: b.bonusPayMonth,
     priorBonuses: b.priorBonuses,
     priorBonusMonth: b.priorBonusMonth,
+    depreciationAnnual: b.depreciationAnnual,
+    loanInterestAnnual: b.loanInterestAnnual,
+    citRate: b.citRate,
   };
   return {
     id: b.id,
@@ -134,11 +138,14 @@ function sourceFields(source: Source) {
 /** Cały skoroszyt: założenia, projekty, zespół i koszty stałe. Wykonanie zostaje. */
 export async function saveWorkbook(year: number, parsed: ParsedBudget, source: Source) {
   const assumptions = { ...DEFAULT_ASSUMPTIONS, ...parsed.assumptions };
+  // Amortyzację, odsetki i CIT zarząd wpisuje zwykle w CRM — arkusz bez tych wierszy ich nie kasuje.
+  const update: Partial<typeof assumptions> = { ...assumptions };
+  for (const key of RESULT_ASSUMPTIONS) if (!(key in parsed.assumptions)) delete update[key];
   return prisma.$transaction(async (tx) => {
     const budget = await tx.financeBudget.upsert({
       where: { year },
       create: { year, ...assumptions, ...sourceFields(source), importNotes: parsed.notes as unknown as Prisma.InputJsonValue },
-      update: { ...assumptions, ...sourceFields(source), importNotes: parsed.notes as unknown as Prisma.InputJsonValue },
+      update: { ...update, ...sourceFields(source), importNotes: parsed.notes as unknown as Prisma.InputJsonValue },
     });
     await tx.financeProject.deleteMany({ where: { budgetId: budget.id } });
     await tx.financeTeamMember.deleteMany({ where: { budgetId: budget.id } });

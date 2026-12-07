@@ -1,5 +1,15 @@
 import { MONTH_GEN, MONTH_IN, MONTH_NAME, PRODUCT_LABEL, PRODUCTS, normalizeText, plural } from "@/lib/finance/dict";
-import { computeBudget, VAT_RATE, type BudgetInput, type BudgetResult, type ImportNotes, type ProjectInput } from "@/lib/finance/model";
+import {
+  BASE_SCENARIO,
+  computeBudget,
+  fixedCostAmount,
+  SHEET_LOGIC,
+  VAT_RATE,
+  type BudgetInput,
+  type BudgetResult,
+  type ImportNotes,
+  type ProjectInput,
+} from "@/lib/finance/model";
 import type { LineOverride } from "@/lib/finance/budgets";
 import { STAGE_PROBABILITY } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
@@ -96,8 +106,6 @@ export type Prediction = {
   burnMonthly: number;
   /** Co przesuwa się na kolejny rok przy każdym miesiącu opóźnienia płatności */
   delaySensitivity: number;
-  /** Wynik roku w wersji netto (kwoty z VAT ÷ 1,23) — null, gdy nic nie oznaczono */
-  netProfit: number | null;
 };
 
 /** Konwersja analiza chłonności → umowa z planu sprzedaży (slajd 11). */
@@ -131,9 +139,6 @@ export function predict(input: BudgetInput, result: BudgetResult, opps: CrmOppor
   const contractsNeeded = medianContract && gap > 0 ? Math.ceil(gap / medianContract) : gap > 0 ? null : 0;
 
   const delayed = computeBudget(input, { ...result.scenario, extraDelay: result.scenario.extraDelay + 1 });
-  const hasVat =
-    input.projects.some((p) => p.flags.includes("VAT")) || input.fixedCosts.some((f) => f.flags.includes("VAT"));
-  const net = hasVat && !result.scenario.netOfVat ? computeBudget(input, { ...result.scenario, netOfVat: true }) : null;
 
   const pipeline = result.unscheduled.weightedValue + crmWeighted;
   return {
@@ -153,7 +158,6 @@ export function predict(input: BudgetInput, result: BudgetResult, opps: CrmOppor
     analysesNeeded: contractsNeeded ? Math.ceil(contractsNeeded / ANALYSIS_TO_CONTRACT) : contractsNeeded,
     burnMonthly: sum(result.months.map((m) => m.cashOut - m.revenue)) / 12,
     delaySensitivity: delayed.totals.movedNextYear - result.totals.movedNextYear,
-    netProfit: net ? net.totals.profit : null,
   };
 }
 
@@ -164,16 +168,17 @@ export type KeyPoint = { tone: Tone; title: string; text: string };
 export function keyPoints(input: BudgetInput, result: BudgetResult, prediction: Prediction, notes: ImportNotes | null): KeyPoint[] {
   const out: KeyPoint[] = [];
   const t = result.totals;
-  const coverage = t.costs > 0 ? t.revenue / t.costs : 1;
+  const ebitMargin = t.ebitMargin;
 
   out.push({
-    tone: coverage < 0.8 ? "crit" : coverage < 1 ? "warn" : "good",
-    title: `Wpływy pokrywają ${pct(coverage)} kosztów roku`,
-    text: `Wpływy ${zl(t.revenue)} wobec kosztów ${zl(t.costs)}. Wynik ${zl(t.profit)}${
-      t.margin !== null ? ` (marża ${pct(t.margin)})` : ""
-    } przy celu ${pct(result.target.margin)}.${
-      result.target.gap > 0 ? ` Do celu brakuje ${zl(result.target.gap)} przychodów.` : " Cel marży jest osiągnięty."
-    }`,
+    tone: ebitMargin === null ? "info" : t.ebit < 0 ? "crit" : ebitMargin < result.target.margin ? "warn" : "good",
+    title:
+      ebitMargin === null
+        ? "Brak przychodów w planie roku"
+        : `Marża EBIT ${pct(ebitMargin)} przy celu ${pct(result.target.margin)}`,
+    text: `Przychody netto ${zl(t.revenue)}, EBITDA ${zl(t.ebitda)}, EBIT ${zl(t.ebit)}, wynik netto ${zl(t.profit)}. Próg rentowności: ${zl(
+      result.target.breakEvenRevenue,
+    )} przychodów.${result.target.gap > 0 ? ` Do celu marży brakuje ${zl(result.target.gap)} przychodów.` : " Cel marży jest osiągnięty."}`,
   });
 
   const c = result.cash;
@@ -229,11 +234,13 @@ export function keyPoints(input: BudgetInput, result: BudgetResult, prediction: 
     });
   }
 
-  const payrollShare = t.costs > 0 ? (t.payroll + t.bonusAccrual) / t.costs : 0;
+  const team = t.payroll + t.bonusAccrual;
   out.push({
     tone: "info",
-    title: `Wynagrodzenia to ${pct(payrollShare)} kosztów`,
-    text: `Zespół: ${result.team.headcountEnd} osób, ${zl((t.payroll + t.bonusAccrual) / 12)} miesięcznie z premiami. Koszty stałe ${zl(t.fixed / 12)}/mies., podwykonawcy ${pct(input.assumptions.subcontractorShare)} przychodów.`,
+    title: t.revenue > 0 ? `Zespół kosztuje ${pct(team / t.revenue)} przychodów` : `Zespół kosztuje ${zlc(team)} rocznie`,
+    text: `${result.team.headcountEnd} osób, ${zl(team / 12)} miesięcznie z premiami. Koszty operacyjne ${zl(t.fixed / 12)}/mies., raty kredytów ${zl(
+      t.loanService / 12,
+    )}/mies., podwykonawcy ${pct(input.assumptions.subcontractorShare)} przychodów.`,
   });
 
   if (prediction.delaySensitivity > 0) {
@@ -241,14 +248,6 @@ export function keyPoints(input: BudgetInput, result: BudgetResult, prediction: 
       tone: "info",
       title: `Miesiąc opóźnienia płatności = ${zlc(prediction.delaySensitivity)} na kolejny rok`,
       text: `Tyle wpływów wypada za grudzień, gdy wszystkie płatności przesuną się o miesiąc. Sprawdź scenariusz ostrożny w zakładce Prognoza.`,
-    });
-  }
-
-  if (prediction.netProfit !== null) {
-    out.push({
-      tone: "warn",
-      title: "Część kwot liczona z VAT",
-      text: `Arkusz zakłada kwoty netto, ale część przychodów i kosztów pomnożono przez 1,23. W wersji netto wynik roku to ${zl(prediction.netProfit)} zamiast ${zl(t.profit)}. Szczegóły w Kontroli danych.`,
     });
   }
 
@@ -304,12 +303,13 @@ export function dataChecks(
     }
     for (const i of notes.issues) out.push({ ...i, area: i.area === "Zespół" || i.area === "Założenia" ? i.area : `Arkusz: ${i.area}` });
     const sheetPlan = notes.sheetTotals?.plan;
-    if (sheetPlan !== null && sheetPlan !== undefined && Math.abs(sheetPlan - result.totals.plan) > 1 && !result.scenario.netOfVat) {
+    const asSheet = computeBudget(input, BASE_SCENARIO, SHEET_LOGIC).totals.plan;
+    if (sheetPlan !== null && sheetPlan !== undefined && Math.abs(sheetPlan - asSheet) > 1) {
       out.push({
         severity: "INFO",
         area: "Arkusz źródłowy",
         title: "Uzgodnienie planu płatności",
-        detail: `„Plan ${year}” w arkuszu: ${zl(sheetPlan)}, suma planów projektów w CRM: ${zl(result.totals.plan)} (różnica ${zl(result.totals.plan - sheetPlan)} — wyjaśniają ją błędy wyżej).`,
+        detail: `„Plan ${year}” w arkuszu: ${zl(sheetPlan)}, suma planów projektów w CRM (logiką arkusza): ${zl(asSheet)} (różnica ${zl(asSheet - sheetPlan)} — wyjaśniają ją błędy wyżej).`,
       });
     }
   }
@@ -323,6 +323,24 @@ export function dataChecks(
       area: "Założenia",
       title: "Saldo gotówki na 1 stycznia = 0 zł",
       detail: "W arkuszu opisane jako „prognoza na koniec roku”. Jeśli to jeszcze nieuzupełnione pole, wykres gotówki jest zaniżony o całe saldo początkowe.",
+    });
+  }
+
+  // ── Założenia do wyniku ──
+  if (a.depreciationAnnual === null) {
+    out.push({
+      severity: "UWAGA",
+      area: "Założenia",
+      title: "Amortyzacja nie wpisana",
+      detail: "EBIT jest teraz równy EBITDA. Roczną amortyzację (komputery, wyposażenie, środki trwałe) poda księgowość — wpisz ją w zakładce Koszty i zespół → Założenia do wyniku. Jeśli firma nie ma środków trwałych, wpisz 0.",
+    });
+  }
+  if (a.citRate === null) {
+    out.push({
+      severity: "INFO",
+      area: "Założenia",
+      title: `Stawka CIT przyjęta: ${pct(result.basis.citRate)}`,
+      detail: "Stawka małego podatnika. Budżet obejmuje obie spółki, więc podatek to szacunek od wyniku łącznego, bez korekt podatkowych (np. limitów dla samochodów). Jeśli stawka jest inna, wpisz ją w Założeniach do wyniku.",
     });
   }
 
@@ -391,8 +409,8 @@ export function dataChecks(
     out.push({
       severity: "UWAGA",
       area: "Projekty",
-      title: "Przychody liczone z VAT (×1,23)",
-      detail: `${names(vatProjects)}. Założenia mówią „kwoty netto”, a te kwoty pomnożono przez 1,23. W planie ${year} to ${zl(vatPlan)}, z czego ${zl((vatPlan * VAT_RATE) / (1 + VAT_RATE))} to VAT. Przełącznik „netto” w Prognozie pokazuje wynik bez VAT.`,
+      title: "Arkusz: przychody liczone z VAT (×1,23) — CRM liczy netto",
+      detail: `${names(vatProjects)}. W planie ${year} arkusz ma ${zl(vatPlan)}, z czego ${zl((vatPlan * VAT_RATE) / (1 + VAT_RATE))} to VAT — należy do urzędu skarbowego, więc CRM pomija go w wyniku i w gotówce. Usuń „×1,23” z formuł płatności w arkuszu, żeby arkusz mówił to samo.`,
     });
   }
   const partStage = projects.filter((p) => p.flags.includes("CZESC_ETAPU"));
@@ -420,6 +438,17 @@ export function dataChecks(
   }
 
   // ── Zespół ──
+  const sheetBonus = computeBudget(input, BASE_SCENARIO, SHEET_LOGIC).team.annualBonus;
+  if (Math.abs(sheetBonus - result.team.annualBonus) > 1) {
+    out.push({
+      severity: "UWAGA",
+      area: "Zespół",
+      title: "Arkusz: premie liczone od zbyt niskiej podstawy — CRM liczy od kosztu wynagrodzenia",
+      detail: `Premie w arkuszu: ${zl(sheetBonus)}, w CRM: ${zl(result.team.annualBonus)} rocznie. Formuła arkusza nalicza podwyżkę od stycznia${
+        a.raisePct ? ` (obowiązuje od ${MONTH_GEN[a.raiseFromMonth - 1]})` : ""
+      }, przy UoP + UoD pomija narzut, a przy UoP liczy go od kolumny „Wynagr.”, choć koszt pracodawcy wpisany obok jest wyraźnie wyższy. CRM: premia = % rocznego kosztu wynagrodzenia.`,
+    });
+  }
   const uop = input.team.filter((m) => (m.contractForm === "UOP" || m.contractForm === "UOP_UOD") && m.employerCostMonthly !== null);
   const limit = (1 + a.employerOnCost) * 1.1;
   const ratios = uop.map((m) => (m.employerCostMonthly ?? 0) / m.monthlyPay);
@@ -430,7 +459,7 @@ export function dataChecks(
       severity: "UWAGA",
       area: "Zespół",
       title: `Koszt pracodawcy wyższy niż narzut u ${above.length} z ${uop.length} osób na UoP`,
-      detail: `Wpisany koszt to od ${x(Math.min(...above))} do ${x(Math.max(...above))} wynagrodzenia, a narzut w założeniach (${pct(a.employerOnCost)}) daje ${x(1 + a.employerOnCost)}. Arkusz opisuje kolumnę „Wynagr.” jako brutto — jeśli to kwoty netto (na rękę), premie tych osób liczą się od zbyt niskiej podstawy. Ustal, która wersja jest prawdziwa.`,
+      detail: `Wpisany koszt to od ${x(Math.min(...above))} do ${x(Math.max(...above))} wynagrodzenia, a narzut w założeniach (${pct(a.employerOnCost)}) daje ${x(1 + a.employerOnCost)}. Wygląda na to, że kolumna „Wynagr.” ma kwoty netto (na rękę), choć arkusz opisuje ją jako brutto. Wynik CRM od tego nie zależy (liczy z kosztu pracodawcy), ale popraw opis albo kwoty w arkuszu.`,
     });
   }
   const noCost = input.team.filter((m) => m.contractForm === "UOP_UOD" && m.employerCostMonthly === null);
@@ -447,12 +476,24 @@ export function dataChecks(
   const loans = input.fixedCosts.filter((f) => f.category === "KREDYTY");
   if (loans.length) {
     const total = sum(loans.map((f) => f.monthlyAmount));
-    out.push({
-      severity: "UWAGA",
-      area: "Koszty stałe",
-      title: "Spłata kredytu liczona jako koszt",
-      detail: `${loans.map((f) => `${f.name} (${zl(f.monthlyAmount)})`).join(", ")} — razem ${zl(total)}/mies. W wyniku powinny być tylko odsetki; spłata kapitału zmniejsza gotówkę, ale nie jest kosztem. Wynik roku jest przez to zaniżony o część z ${zl(total * 12)}.`,
-    });
+    const list = `${loans.map((f) => `${f.name} (${zl(f.monthlyAmount)})`).join(", ")} — razem ${zl(total)}/mies.`;
+    out.push(
+      result.basis.interestEntered
+        ? {
+            severity: "INFO",
+            area: "Koszty stałe",
+            title: "Arkusz: raty kredytów liczone jako koszt — CRM liczy tylko odsetki",
+            detail: `${list} Spłata kapitału zmniejsza gotówkę, ale nie jest kosztem: EBITDA i EBIT są bez rat, w wyniku netto są odsetki ${zl(result.totals.interest)} rocznie. W arkuszu przenieś raty pod wynik (do przepływów gotówki).`,
+          }
+        : {
+            severity: "UWAGA",
+            area: "Założenia",
+            title: "Odsetki od kredytów nie wpisane",
+            detail: `${list} Spłata kapitału to nie koszt, więc EBITDA i EBIT są już bez rat. Wynik netto liczy jednak ostrożnie całe raty (${zl(
+              total * 12,
+            )} rocznie), dopóki nie wpiszesz odsetek: Koszty i zespół → Założenia do wyniku. Odsetki są w harmonogramie spłaty z banku.`,
+          },
+    );
   }
   if (result.fixedByCategory.MARKETING === 0) {
     const decided = lineOverrides.find((o) => o.line === "MARKETING" && o.annual > 0);
@@ -475,11 +516,14 @@ export function dataChecks(
   const vatCosts = input.fixedCosts.filter((f) => f.flags.includes("VAT"));
   if (vatCosts.length) {
     const total = sum(vatCosts.map((f) => f.monthlyAmount));
+    const net = sum(vatCosts.map((f) => fixedCostAmount(f)));
     out.push({
       severity: "UWAGA",
       area: "Koszty stałe",
-      title: "Koszty liczone z VAT (×1,23)",
-      detail: `${vatCosts.map((f) => f.name).join(", ")} — razem ${zl(total)}/mies., w tym ${zl((total * VAT_RATE) / (1 + VAT_RATE))} VAT. Jeśli firma odlicza VAT, koszty są zawyżone o ${zl(((total * VAT_RATE) / (1 + VAT_RATE)) * 12)} rocznie (przy samochodach odliczenie bywa tylko 50%).`,
+      title: "Arkusz: koszty liczone z VAT (×1,23) — CRM liczy netto",
+      detail: `${vatCosts.map((f) => f.name).join(", ")} — w arkuszu ${zl(total)}/mies., w wyniku CRM ${zl(net)}/mies. (o ${zl(
+        (total - net) * 12,
+      )} mniej rocznie). Firma odlicza VAT; przy samochodach osobowych tylko połowę, więc druga połowa zostaje kosztem. Usuń „×1,23” z formuł w arkuszu.`,
     });
   }
 

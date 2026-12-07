@@ -220,8 +220,8 @@ export function categoryBudgets(input: BudgetInput, overrides: LineOverride[]): 
   const vatItems = Object.fromEntries(COST_CATEGORIES.map((c) => [c, 0])) as Record<CostCategory, number>;
   for (const c of COST_CATEGORIES) {
     const items = input.fixedCosts.filter((f) => f.category === c);
-    const monthly = sum(items.map((f) => f.monthlyAmount));
-    plan[c] = zeros().map(() => monthly);
+    // Kwoty netto jak w wyniku (VAT odliczany; samochody — połowa VAT w koszcie); kredyty = raty.
+    plan[c] = zeros().map(() => r.fixedByCategory[c]);
     vatItems[c] = items.filter((f) => f.flags.includes("VAT")).length;
     basis[c] = items.length
       ? `${items.length} ${plural(items.length, "pozycja", "pozycje", "pozycji")}: ${items.map((f) => f.name).join(", ")}`

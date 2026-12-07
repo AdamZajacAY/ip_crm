@@ -86,6 +86,9 @@ export function assumptionKey(label: string): keyof Omit<BudgetAssumptions, "yea
   if (n.includes("miesiac wyplaty premii za")) return "priorBonusMonth";
   if (n.includes("miesiac wyplaty premii")) return "bonusPayMonth";
   if (n.startsWith("premie za")) return "priorBonuses";
+  if (n.startsWith("amortyzacja")) return "depreciationAnnual";
+  if (n.startsWith("odsetki")) return "loanInterestAnnual";
+  if (n.includes("stawka cit") || n.startsWith("cit") || n.startsWith("podatek dochodowy")) return "citRate";
   return null;
 }
 
@@ -96,7 +99,11 @@ export function assumptionValue(key: keyof Omit<BudgetAssumptions, "year">, raw:
     case "subcontractorShare":
     case "employerOnCost":
     case "raisePct":
+    case "citRate":
       return share(raw);
+    case "depreciationAnnual":
+    case "loanInterestAnnual":
+      return Math.max(0, raw);
     case "extraDelayMonths":
       return Math.min(12, Math.max(0, Math.round(raw)));
     case "raiseFromMonth":

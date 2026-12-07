@@ -37,14 +37,17 @@ export default async function FinanceForecastPage({ searchParams }: { searchPara
   const t = r.totals;
   const a = view.budget.input.assumptions;
   const rows: Row[] = [
-    { label: "Wpływy z projektów", value: (m) => m.revenue, total: t.revenue, strong: true },
+    { label: "Przychody netto", value: (m) => m.revenue, total: t.revenue, strong: true },
     { label: "Podwykonawcy (branże)", hint: `${pct(a.subcontractorShare)} wpływów`, value: (m) => m.subcontractors, total: t.subcontractors },
     { label: "Wynagrodzenia z narzutami", hint: a.raisePct ? `+${pct(a.raisePct)} od ${MONTH_GEN[a.raiseFromMonth - 1]}` : undefined, value: (m) => m.payroll, total: t.payroll },
     { label: "Premie (koszt 1/12)", value: (m) => m.bonusAccrual, total: t.bonusAccrual },
-    { label: "Koszty stałe", value: (m) => m.fixed, total: t.fixed },
-    { label: "Koszty razem", value: (m) => m.costs, total: t.costs, strong: true },
-    { label: "Wynik", value: (m) => m.profit, total: t.profit, strong: true, sign: true },
-    { label: "Marża", value: (m) => m.margin, total: t.margin, percent: true },
+    { label: "Koszty operacyjne", hint: "bez rat kredytów", value: (m) => m.fixed, total: t.fixed },
+    { label: "EBITDA", value: (m) => m.ebitda, total: t.ebitda, strong: true, sign: true },
+    { label: "Amortyzacja i odsetki", value: (m) => m.depreciation + m.interest, total: t.depreciation + t.interest },
+    { label: "Podatek dochodowy (CIT)", value: (m) => m.tax, total: t.tax },
+    { label: "Wynik netto", value: (m) => m.profit, total: t.profit, strong: true, sign: true },
+    { label: "Marża netto", value: (m) => m.margin, total: t.margin, percent: true },
+    { label: "Raty kredytów (gotówka)", value: (m) => m.loanService, total: t.loanService },
     { label: "Wypłata premii (gotówka)", hint: `wypłata ${MONTH_IN[a.bonusPayMonth - 1]}`, value: (m) => m.bonusCash, total: t.bonusCash },
     { label: "Saldo gotówki na koniec miesiąca", value: (m) => m.cash, total: r.cash.end, strong: true, sign: true },
   ];
@@ -52,8 +55,8 @@ export default async function FinanceForecastPage({ searchParams }: { searchPara
   return (
     <FinanceShell tab="prognoza" {...shell}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Przychody potrzebne do celu marży" value={zlc(r.target.requiredRevenue)} hint={`cel ${pct(r.target.margin)} · koszty stałe i płace ÷ (1 − podwykonawcy − marża)`} />
-        <Stat label="Wpływy w scenariuszu" value={zlc(t.revenue)} hint={`${pct(t.revenue / (r.target.requiredRevenue || 1))} potrzebnych`} tone={r.target.gap > 0 ? "warn" : "good"} />
+        <Stat label="Przychody potrzebne do celu marży EBIT" value={zlc(r.target.requiredRevenue)} hint={`cel ${pct(r.target.margin)} · koszty stałe ÷ (1 − podwykonawcy − marża)`} />
+        <Stat label="Przychody w scenariuszu" value={zlc(t.revenue)} hint={`${pct(t.revenue / (r.target.requiredRevenue || 1))} potrzebnych`} tone={r.target.gap > 0 ? "warn" : "good"} />
         <Stat
           label="Saldo na koniec roku"
           value={zlc(r.cash.end)}
@@ -100,7 +103,7 @@ export default async function FinanceForecastPage({ searchParams }: { searchPara
                     className={`num bg-accent-soft font-semibold ${row.sign && (row.total ?? 0) < 0 ? "text-crit" : ""}`}
                     title={row.total === null ? undefined : row.percent ? pct(row.total) : zl(row.total)}
                   >
-                    {row.total === null ? "—" : row.percent ? pctCell(row.total) : k(row.total)}
+                    {row.total === null ? "—" : row.percent ? pctCell(row.total) : row.total === 0 ? "–" : k(row.total)}
                   </td>
                 </tr>
               ))}
@@ -108,13 +111,13 @@ export default async function FinanceForecastPage({ searchParams }: { searchPara
           </table>
         </div>
         <p className="border-t border-line px-5 py-3 text-[11.5px] text-muted">
-          Wynik liczony memoriałowo (premie po 1/12 co miesiąc), saldo — kasowo (premie w miesiącu wypłaty). Uproszczenia jak w arkuszu: bez VAT i CIT,
-          wynagrodzenia płatne w miesiącu naliczenia. Ujemne wartości oznaczone kolorem i minusem.
+          Kwoty netto (bez VAT). Wynik memoriałowo (premie po 1/12), saldo kasowo: premie w miesiącu wypłaty, raty kredytów, zaliczki CIT miesiąc
+          później. Wynagrodzenia płatne w miesiącu naliczenia.
         </p>
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Wpływy i koszty">
+        <Card title="Przychody i koszty">
           <MonthlyFlowChart months={r.months} />
         </Card>
         <Card title="Saldo gotówki">
