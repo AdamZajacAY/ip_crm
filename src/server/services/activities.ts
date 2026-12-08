@@ -59,7 +59,7 @@ function checkRules(
   }
   // Wskaźniki liczone per klient i projekt potrzebują drugiej strony spotkania i telefonu.
   if (isContactKind(kind) && !ctx.clientId && !ctx.partnerId && !ctx.eventId) {
-    throw new ApiError(422, "Wskaż klienta (albo partnera lub wydarzenie) — spotkanie i telefon liczą się do wskaźników klienta");
+    throw new ApiError(422, "Wskaż firmę (albo partnera lub wydarzenie) — spotkanie i telefon liczą się do wskaźników leada i klienta");
   }
   if (recurrence && !timing.dueAt) throw new ApiError(422, "Zadanie cykliczne wymaga daty pierwszego wystąpienia");
 }
@@ -85,7 +85,7 @@ async function resolveContext(
   if (input.contactId) {
     const contact = await prisma.contact.findUnique({ where: { id: input.contactId }, select: { clientId: true } });
     if (!contact) throw new ApiError(422, "Nie znaleziono osoby kontaktowej");
-    if (clientId && contact.clientId !== clientId) throw new ApiError(422, "Osoba kontaktowa nie należy do tego klienta");
+    if (clientId && contact.clientId !== clientId) throw new ApiError(422, "Osoba kontaktowa nie należy do tej firmy");
     clientId = contact.clientId;
   }
   return clientId;

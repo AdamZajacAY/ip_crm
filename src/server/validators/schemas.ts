@@ -165,11 +165,19 @@ const opportunityFields = {
   notes: optText(),
 };
 
-export const opportunityCreateSchema = z.object({
-  ...opportunityFields,
-  clientId: z.string().min(1),
-  path: z.enum(PATHS),
-});
+/** Szansa dotyczy firmy z CRM albo nowej firmy wpisanej w tym samym formularzu (lead, nie klient). */
+export const opportunityCreateSchema = z
+  .object({
+    ...opportunityFields,
+    clientId: optId,
+    newClientName: optText(200),
+    newClientOrgType: optEnum(ORG_TYPES),
+    path: z.enum(PATHS),
+  })
+  .refine((v) => !!v.clientId !== !!v.newClientName, {
+    message: "Wybierz firmę z listy albo wpisz nazwę nowej firmy",
+    path: ["clientId"],
+  });
 
 export const opportunityPatchSchema = z
   .object(opportunityFields)
@@ -251,7 +259,7 @@ export const noteCreateSchema = z
     clientId: optId,
   })
   .refine((v) => [v.activityId, v.opportunityId, v.clientId].filter(Boolean).length === 1, {
-    message: "Notatka musi dotyczyć jednej aktywności, szansy albo klienta",
+    message: "Notatka musi dotyczyć jednej aktywności, szansy albo firmy",
   });
 export const notePatchSchema = z.object({ body: requiredText(5000) });
 

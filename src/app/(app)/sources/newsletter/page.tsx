@@ -3,7 +3,7 @@ import { SourcesNav } from "@/components/SourcesNav";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, Figure, KpiTile, PageHeader, Pill } from "@/components/ui/primitives";
-import { CONSENT_SOURCE_LABEL, NEWSLETTER_ISSUE_STATUS_LABEL, labelOf } from "@/lib/domain";
+import { CONSENT_SOURCE_LABEL, NEWSLETTER_ISSUE_STATUS_LABEL, labelOf, orgHref } from "@/lib/domain";
 import { formatDate, formatPercent } from "@/lib/format";
 import { newsletterFields, optionsOf } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
@@ -36,7 +36,7 @@ export default async function NewsletterPage() {
       where: { isActive: true, newsletter: "KANDYDAT" },
       orderBy: { updatedAt: "desc" },
       take: 50,
-      select: { id: true, fullName: true, position: true, client: { select: { id: true, name: true } } },
+      select: { id: true, fullName: true, position: true, client: { select: { id: true, name: true, status: true } } },
     }),
     prisma.newsletterIssue.findMany({ orderBy: [{ quarter: "desc" }, { createdAt: "desc" }] }),
   ]);
@@ -189,7 +189,7 @@ export default async function NewsletterPage() {
                 <li key={c.id} className="flex items-start justify-between gap-2 py-2">
                   <span className="min-w-0 text-[13px]">
                     <span className="font-semibold">{c.fullName}</span>
-                    <Link href={`/clients/${c.client.id}`} className="block truncate text-[11.5px] text-muted hover:underline">
+                    <Link href={orgHref(c.client.id, c.client.status)} className="block truncate text-[11.5px] text-muted hover:underline">
                       {c.client.name}
                     </Link>
                   </span>

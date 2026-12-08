@@ -30,7 +30,7 @@ export async function attentionFor(user: CurrentUser, now: Date = new Date()): P
   const quarter = quarterOf(now);
   const items: AttentionItem[] = [];
 
-  const [overdue, sequences, formalNoGate, gates, events, handovers, referrals, partners, stale] = await Promise.all([
+  const [overdue, sequences, formalNoGate, gates, events, handovers, referrals, partners, stale, unconverted] = await Promise.all([
     prisma.activity.findMany({
       where: {
         ...mine,
@@ -119,6 +119,12 @@ export async function attentionFor(user: CurrentUser, now: Date = new Date()): P
       select: { id: true, title: true },
       take: 6,
     }),
+    // Lead to jeszcze nie klient — wygrana czeka na konwersję (opiekun, osoba główna, zadania startowe).
+    prisma.opportunity.findMany({
+      where: { ...mine, stage: "UMOWA", convertedAt: null },
+      orderBy: { closedAt: "asc" },
+      select: { id: true, title: true, closedAt: true, client: { select: { name: true, status: true } } },
+    }),
   ]);
 
   for (const a of overdue) {
@@ -128,6 +134,18 @@ export async function attentionFor(user: CurrentUser, now: Date = new Date()): P
       title: `Po terminie: ${a.title}`,
       detail: [a.client?.name, `termin ${formatDate(a.dueAt)}`].filter(Boolean).join(" · "),
       href: "/activities",
+    });
+  }
+
+  // Wygrana bez konwersji — najwyżej wśród ostrzeżeń: zamyka proces sprzedaży i otwiera realizację.
+  for (const o of unconverted) {
+    const client = o.client.status === "KLIENT";
+    items.push({
+      id: `conv-${o.id}`,
+      tone: "warn",
+      title: client ? `Przekaż do realizacji: ${o.title}` : `Konwertuj na klienta: ${o.client.name}`,
+      detail: `Umowa ${formatDate(o.closedAt)} — opiekun, osoba główna i zadania startowe`,
+      href: `/pipeline/${o.id}`,
     });
   }
 

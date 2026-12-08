@@ -12,7 +12,8 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | **Pulpit** | Tygodniowy rytm sprzedaży (kafelki z oceną tempa), lejek 48 → 20 → 6, pipeline obu ścieżek, źródła leadów, lista „Wymaga uwagi”, czas wspólnika | slajdy 9, 11, 12 |
 | **Pipeline** | Karty leadów z licznikami spotkań, telefonów i zadań, następnym krokiem i szybkim „+” (zadanie, spotkanie, telefon, notatka). Tablica etapów (przeciąganie kart) dla ścieżki **relacyjnej** (lead → rozmowa → karta go/no-go → analiza chłonności → oferta) i **formalnej** (monitoring → analiza warunków → karta → oferta/praca konkursowa → wynik) | slajd 10 |
 | **Karta szansy** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku), notatki, **konwersja wygranej szansy na klienta** | slajdy 5, 10 |
-| **Klienci** | Segmenty A–D, lista docelowa outreachu, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą, odbiory | slajdy 2, 3, 6 |
+| **Leady** | Firmy w pozyskaniu: lista docelowa outreachu, pierwszy kontakt, rozmowy; przy każdej etap jej szansy w pipeline. Segmenty A–D, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą | slajdy 2, 3, 6 |
+| **Klienci** | Tylko firmy z umową — po konwersji wygranej szansy albo wpisane jako dotychczasowi klienci; umowy, nowe szanse, odbiory i referencje | slajdy 2, 5 |
 | **Aktywności** | Sekcje: zadania, spotkania (od–do, także kilkudniowe), telefony, zadania cykliczne, archiwum; notatki do każdej pozycji; odhaczenie przesuwa „ostatni kontakt” | slajdy 6, 11 |
 | **Źródła leadów** | Macierz siły źródeł × segment z kropkami (ocena) obok liczb (dane) + przestrzeń robocza dla każdego z 5 nowych źródeł | slajd 4 |
 | ↳ Rekomendacje | 20 partnerów z kontaktem co kwartał, prośba o referencję przy każdym odbiorze, polecenia | slajd 5 |
@@ -113,11 +114,24 @@ i klienta, razem z paskiem wskaźników (spotkania, telefony, otwarte zadania, o
   dalej liczą się do KPI. Można ją przywrócić. Archiwizacja zadania cyklicznego kończy serię.
 - **Konwersja na klienta.** Na karcie szansy z umową: **Konwertuj na klienta** ustawia status „Klient”, opiekuna
   i osobę główną oraz zakłada zadania startowe (spotkanie startowe, faktura zaliczkowa, Karta Projektu, umowa
-  i harmonogram płatności dla zarządu).
+  i harmonogram płatności dla zarządu). Gdy firma już jest klientem (kolejna umowa), ten sam krok nazywa się
+  **Przekaż do realizacji**.
+
+## Lead a klient
+
+**Lead to jeszcze nie klient.** Pipeline służy pozyskaniu: leady, rozmowy, karta go/no-go, analiza, oferta.
+
+- **Leady** to firmy w pozyskaniu (na liście docelowej, po pierwszym kontakcie, w rozmowach). **Klienci** to tylko
+  firmy z umową. Karta firmy otwiera się w sekcji zgodnej ze statusem; stary link sam przekierowuje.
+- **Nowa szansa** w Pipeline: wybierz firmę z listy albo wpisz nazwę nowej firmy i typ organizacji — CRM założy ją
+  jako lead („Pierwszy kontakt”), nie klienta. Nie trzeba najpierw zakładać firmy osobno.
+- **Umowa nie robi klienta automatycznie.** Zamknięcie szansy jako „Umowa” zostawia firmę w leadach do kroku
+  **Konwertuj na klienta**. Do tego czasu przypomina o nim pulpit („Wymaga uwagi”), lista leadów i Pipeline.
+- Nieaktywna firma z umową to **były klient** (filtr w Klientach), bez umowy — **porzucony lead** (filtr w Leadach).
 
 ## Dane klienta z KRS po NIP
 
-W formularzu klienta (**+ Nowy klient** albo **Edytuj** na karcie klienta) wpisz NIP i kliknij **Pobierz z KRS**.
+W formularzu firmy (**+ Nowy lead**, **+ Nowy klient** albo **Edytuj** na karcie firmy) wpisz NIP i kliknij **Pobierz z KRS**.
 CRM znajdzie firmę w wykazie podatników VAT Ministerstwa Finansów, a jeśli ma wpis w KRS — pobierze odpis
 z API KRS Ministerstwa Sprawiedliwości. Pokaże podgląd (nazwa, adres, miasto, województwo, strona www, typ organizacji,
 gdy wynika z nazwy, np. TBS, gmina, uczelnia); **Wstaw do formularza** przepisuje dane, a zapisuje je dopiero **Zapisz**.
@@ -127,16 +141,16 @@ gdy wynika z nazwy, np. TBS, gmina, uczelnia); **Wstaw do formularza** przepisuj
 - Wykaz VAT ma dzienny limit wyszukiwań; CRM pamięta wynik dla danego NIP przez dobę. Po wyczerpaniu limitu
   komunikat prosi o spróbowanie następnego dnia albo wpisanie danych ręcznie.
 
-## Import klientów z pliku CSV
+## Import firm z pliku CSV
 
-**Klienci → Import z CSV** (wspólnik, COO, administrator). Jeden wiersz = jedna organizacja; osoby kontaktowe dodaje
-się potem ręcznie na karcie klienta, bo każda wymaga podstawy prawnej i źródła danych (RODO).
+**Leady → Import z CSV** albo **Klienci → Import z CSV** (wspólnik, COO, administrator). Jeden wiersz = jedna organizacja;
+osoby kontaktowe dodaje się potem ręcznie na karcie firmy, bo każda wymaga podstawy prawnej i źródła danych (RODO).
 
 1. Kliknij **Pobierz szablon CSV**, wpisz klientów w Excelu i zapisz jako CSV (UTF-8 albo zwykły „CSV” z polskiego Excela).
 2. Kolumny: **Nazwa** (wymagana), **Segment** (A–D) albo **Typ organizacji** (z niego CRM dobierze segment), Status
-   (domyślnie „Na liście docelowej”), Miasto, Region, Adres, Strona www, NIP, Notatki.
+   (puste: w Leadach „Na liście docelowej”, w Klientach „Klient”), Miasto, Region, Adres, Strona www, NIP, Notatki.
 3. **Sprawdź plik** pokazuje podgląd: co zostanie dodane, co już jest w CRM, który wiersz ma błąd i dlaczego.
-4. **Dodaj N klientów** zapisuje tylko poprawne, nowe wiersze. Klient o tej samej nazwie (bez względu na wielkość liter
+4. **Dodaj N firm** zapisuje tylko poprawne, nowe wiersze. Firma o tej samej nazwie (bez względu na wielkość liter
    i polskie znaki) nie zostanie dodany drugi raz, więc ten sam plik można bezpiecznie wczytać ponownie.
 
 ## Finanse i Dysk Google
@@ -360,6 +374,8 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 - `src/lib/domain.ts` — słowniki: segmenty, źródła i ich siła, etapy obu ścieżek, kryteria karty, budżet czasu
 - `src/lib/kpi.ts` — katalog wskaźników, cele, zasady oceny; `src/server/services/metrics.ts` — liczenie z danych
 - `src/server/services/pipeline.ts` — reguły procesu (bramka, zamknięcie, decyzja zarządu, konwersja na klienta)
+- `src/components/clients/OrganizationList.tsx`, `OrganizationView.tsx` — listy Leady / Klienci i wspólna karta firmy
+  (`orgArea` w `src/lib/domain.ts` decyduje, czy firma jest leadem, czy klientem)
 - `src/server/services/activities.ts` — zadania, spotkania, telefony (termin od–do, powtarzanie, archiwum);
   `notes.ts` — notatki; `src/server/activityStats.ts` — pasek wskaźników kontaktu na karcie leada i klienta
 - `src/server/services/attention.ts` — lista „Wymaga uwagi”

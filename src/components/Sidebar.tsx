@@ -13,6 +13,7 @@ type NavItem = { href: string; label: string; module: ModuleKey; children?: { hr
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Pulpit", module: "dashboard" },
   { href: "/pipeline", label: "Pipeline", module: "pipeline" },
+  { href: "/leads", label: "Leady", module: "clients" },
   { href: "/clients", label: "Klienci", module: "clients" },
   { href: "/activities", label: "Aktywności", module: "activities" },
   {

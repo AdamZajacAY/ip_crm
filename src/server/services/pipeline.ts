@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
   GATE_DECISION_LABEL,
+  ORG_TYPE_SEGMENT,
   gateBand,
   gateDecision,
   gateTotal,
@@ -18,6 +19,7 @@ import { audit } from "@/server/services/audit";
 import { promoteClientStatus } from "@/server/services/contact";
 import type { CurrentUser } from "@/server/session";
 import { dateOnlyUtc, dayKey } from "@/lib/format";
+import { normalizeText } from "@/lib/text";
 import type {
   boardDecisionSchema,
   closeSchema,
@@ -35,7 +37,7 @@ import type {
 
 type CreateOutput = z.output<typeof opportunityCreateSchema>;
 /** Pola wymagane + dowolny podzbiór pozostałych (szansę zakłada też sekwencja outreach). */
-type CreateInput = Partial<CreateOutput> & Pick<CreateOutput, "title" | "clientId" | "path" | "source">;
+type CreateInput = Partial<CreateOutput> & Pick<CreateOutput, "title" | "path" | "source">;
 type PatchInput = z.output<typeof opportunityPatchSchema>;
 
 async function loadForWrite(user: CurrentUser, id: string) {
@@ -59,28 +61,54 @@ function stripFinancials<T extends { value?: unknown; investorBudget?: unknown }
 async function assertRefs(clientId: string, refs: { contactId?: string | null }) {
   if (refs.contactId) {
     const contact = await prisma.contact.findUnique({ where: { id: refs.contactId }, select: { clientId: true } });
-    if (!contact || contact.clientId !== clientId) throw new ApiError(422, "Osoba kontaktowa nie należy do tego klienta");
+    if (!contact || contact.clientId !== clientId) throw new ApiError(422, "Osoba kontaktowa nie należy do tej firmy");
   }
 }
 
 export async function createOpportunity(user: CurrentUser, input: CreateInput) {
-  const client = await prisma.client.findUnique({ where: { id: input.clientId }, select: { id: true } });
-  if (!client) throw new ApiError(422, "Nie znaleziono klienta");
-  await assertRefs(input.clientId, input);
+  const { clientId: pickedId, newClientName, newClientOrgType, ...rest } = input;
+  const ownerId = rest.ownerId === undefined ? user.id : rest.ownerId;
 
-  const data = stripFinancials(user, input);
+  if (pickedId) {
+    const client = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true } });
+    if (!client) throw new ApiError(422, "Nie znaleziono firmy");
+    await assertRefs(pickedId, rest);
+  } else {
+    const name = newClientName?.trim();
+    if (!name) throw new ApiError(422, "Wybierz firmę z listy albo wpisz nazwę nowej firmy");
+    if (rest.contactId) throw new ApiError(422, "Osobę kontaktową nowej firmy dodasz na jej karcie");
+    const key = normalizeText(name);
+    const existing = await prisma.client.findMany({ select: { name: true } });
+    const twin = existing.find((c) => normalizeText(c.name) === key);
+    if (twin) throw new ApiError(422, `Firma „${twin.name}” jest już w CRM — wybierz ją z listy`);
+  }
+
+  const data = stripFinancials(user, rest);
   const firstStage = stagesForPath(input.path)[0];
 
-  const opp = await prisma.opportunity.create({
-    data: {
-      ...data,
-      leadDate: data.leadDate ?? undefined,
-      ownerId: data.ownerId === undefined ? user.id : data.ownerId,
-      stage: firstStage,
-      stageChanges: { create: { toStage: firstStage, changedById: user.id } },
-    },
+  // Nowa firma powstaje razem z szansą jako lead („Pierwszy kontakt”) — klientem zostanie dopiero po konwersji.
+  const opp = await prisma.$transaction(async (tx) => {
+    let clientId = pickedId;
+    if (!clientId) {
+      const orgType = newClientOrgType ?? "INNY";
+      const created = await tx.client.create({
+        data: { name: newClientName!.trim(), orgType, segment: ORG_TYPE_SEGMENT[orgType], status: "KONTAKT", ownerId },
+      });
+      clientId = created.id;
+    }
+    return tx.opportunity.create({
+      data: {
+        ...data,
+        clientId,
+        leadDate: data.leadDate ?? undefined,
+        ownerId,
+        stage: firstStage,
+        stageChanges: { create: { toStage: firstStage, changedById: user.id } },
+      },
+    });
   });
-  await promoteClientStatus(input.clientId, "KONTAKT");
+  if (pickedId) await promoteClientStatus(opp.clientId, "KONTAKT");
+  else await audit(user.id, "CREATE", "client", opp.clientId, { via: "opportunity" });
   await audit(user.id, "CREATE", "opportunity", opp.id, { title: opp.title, path: opp.path, source: opp.source });
   return opp;
 }
@@ -174,9 +202,8 @@ export async function closeOpportunity(user: CurrentUser, id: string, input: z.o
     },
   });
 
-  if (input.outcome === "UMOWA") {
-    await prisma.client.update({ where: { id: opp.clientId }, data: { status: "KLIENT" } });
-  }
+  // Umowa nie robi z firmy klienta automatycznie — to osobny krok „Konwertuj na klienta”
+  // (opiekun, osoba główna, zadania startowe). Do tego czasu firma zostaje w leadach.
   await audit(user.id, "CLOSE", "opportunity", id, { outcome: input.outcome });
   return updated;
 }
@@ -264,7 +291,7 @@ export async function convertOpportunity(user: CurrentUser, id: string, input: z
   const contactId = input.contactId ?? opp.contactId;
   if (contactId) {
     const contact = await prisma.contact.findUnique({ where: { id: contactId }, select: { clientId: true, isActive: true } });
-    if (!contact || contact.clientId !== opp.clientId) throw new ApiError(422, "Osoba główna musi należeć do tego klienta");
+    if (!contact || contact.clientId !== opp.clientId) throw new ApiError(422, "Osoba główna musi należeć do tej firmy");
   }
 
   const start = input.startDate || dayKey(new Date());

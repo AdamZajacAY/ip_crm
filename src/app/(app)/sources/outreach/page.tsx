@@ -8,6 +8,7 @@ import {
   OUTREACH_OUTCOME_LABEL,
   PROPOSAL_TYPE_LABEL,
   TARGET_LIST_ROLES,
+  orgHref,
   type OutreachOutcome,
 } from "@/lib/domain";
 import { addDays, daysUntil, formatDate, formatDateShort, toDateInput } from "@/lib/format";
@@ -32,7 +33,7 @@ export default async function OutreachPage() {
       where: { outcome: "W_TOKU" },
       orderBy: { invitedAt: "asc" },
       include: {
-        contact: { select: { fullName: true, position: true, linkedinUrl: true, client: { select: { id: true, name: true, segment: true } } } },
+        contact: { select: { fullName: true, position: true, linkedinUrl: true, client: { select: { id: true, name: true, segment: true, status: true } } } },
       },
     }),
     prisma.outreachSequence.groupBy({
@@ -158,7 +159,7 @@ export default async function OutreachPage() {
                                   s.contact.fullName
                                 )}
                               </p>
-                              <Link href={`/clients/${s.contact.client.id}`} className="block truncate text-[11.5px] text-ink-soft hover:underline">
+                              <Link href={orgHref(s.contact.client.id, s.contact.client.status)} className="block truncate text-[11.5px] text-ink-soft hover:underline">
                                 {s.contact.client.name}
                               </Link>
                             </div>
@@ -261,11 +262,11 @@ export default async function OutreachPage() {
 
       <Card
         title="Lista docelowa"
-        description="Na każdego klienta: decydent (właściciel, prezes, dyrektor ds. inwestycji) i osoba od przygotowania inwestycji"
+        description="W każdej firmie: decydent (właściciel, prezes, dyrektor ds. inwestycji) i osoba od przygotowania inwestycji"
         padded={false}
         action={
-          <Link href="/clients?lista=1" className="link text-[12.5px]">
-            W bazie klientów →
+          <Link href="/leads?lista=1" className="link text-[12.5px]">
+            W leadach →
           </Link>
         }
       >
@@ -273,7 +274,7 @@ export default async function OutreachPage() {
           <table className="tbl">
             <thead>
               <tr>
-                <th>Klient</th>
+                <th>Firma</th>
                 <th>Miasto</th>
                 <th>Decydent</th>
                 <th>Przygotowanie inwestycji</th>
@@ -289,7 +290,7 @@ export default async function OutreachPage() {
                     <td>
                       <span className="flex items-center gap-2">
                         <SegmentTag segment={c.segment} />
-                        <Link href={`/clients/${c.id}`} className="font-semibold hover:underline">
+                        <Link href={orgHref(c.id, c.status)} className="font-semibold hover:underline">
                           {c.name}
                         </Link>
                       </span>

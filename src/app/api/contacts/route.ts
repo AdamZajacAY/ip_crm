@@ -9,7 +9,7 @@ export const POST = withAuth("clients", async (user, req) => {
   requireSalesWrite(user);
   const { objected, ...input } = await parseBody(req, contactCreateSchema);
   const client = await prisma.client.findUnique({ where: { id: input.clientId }, select: { id: true } });
-  if (!client) throw new ApiError(422, "Nie znaleziono klienta");
+  if (!client) throw new ApiError(422, "Nie znaleziono firmy");
   // Osoba, która wniosła sprzeciw albo zażądała usunięcia danych, nie wraca do bazy.
   await assertNotSuppressed(input.email);
   if (objected && input.newsletter === "ZAPISANY") {

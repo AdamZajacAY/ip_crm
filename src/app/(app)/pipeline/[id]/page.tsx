@@ -10,6 +10,7 @@ import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
 import {
   ANNOUNCEMENT_SOURCE_LABEL,
+  CLIENT_STATUS_LABEL,
   LEAD_SOURCE_LABEL,
   LOSS_FACTOR_LABEL,
   PATH_LABEL,
@@ -22,6 +23,7 @@ import {
   gateDecision,
   isTerminalStage,
   labelOf,
+  orgHref,
   stageProbability,
   stagesForPath,
   type SalesPath,
@@ -54,7 +56,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     prisma.opportunity.findUnique({
       where: { id },
       include: {
-        client: { select: { id: true, name: true, segment: true } },
+        client: { select: { id: true, name: true, segment: true, status: true } },
         contact: { select: { fullName: true, position: true, email: true, phone: true } },
         owner: { select: { fullName: true } },
         teamLead: { select: { fullName: true } },
@@ -135,6 +137,8 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     canEdit: n.authorId === user.id || salesWriter,
   }));
   const clientContacts = options.contacts.filter((c) => c.parent === opp.clientId);
+  // Lead to jeszcze nie klient: firma jest klientem dopiero po konwersji (albo z wcześniejszej umowy).
+  const alreadyClient = opp.client.status === "KLIENT";
 
   return (
     <>
@@ -144,10 +148,12 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <SegmentTag segment={opp.client.segment} title={labelOf(SEGMENT_LABEL, opp.client.segment)} />
-            <Link href={`/clients/${opp.client.id}`} className="link font-semibold">
+            <Link href={orgHref(opp.client.id, opp.client.status)} className="link font-semibold">
               {opp.client.name}
             </Link>
-            <span className="text-muted">· {labelOf(SEGMENT_LABEL, opp.client.segment)}</span>
+            <span className="text-muted">
+              · {alreadyClient ? "klient" : `lead · ${labelOf(CLIENT_STATUS_LABEL, opp.client.status).toLowerCase()}`}
+            </span>
           </span>
         }
         actions={
@@ -416,7 +422,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
 
         <aside className="space-y-6">
           {opp.stage === "UMOWA" && (
-            <Card title="Konwersja na klienta">
+            <Card title={alreadyClient && !opp.convertedAt ? "Przekazanie do realizacji" : "Konwersja na klienta"}>
               {opp.convertedAt ? (
                 <p className="flex items-start gap-2 text-[13px]">
                   <span className="font-bold text-good" aria-hidden="true">
@@ -425,7 +431,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                   <span>
                     Klient od {formatDate(opp.convertedAt)}
                     {opp.convertedBy ? ` · ${opp.convertedBy.fullName}` : ""}.{" "}
-                    <Link href={`/clients/${opp.client.id}`} className="link font-semibold">
+                    <Link href={orgHref(opp.client.id, opp.client.status)} className="link font-semibold">
                       Karta klienta →
                     </Link>
                   </span>
@@ -433,15 +439,17 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
               ) : (
                 <>
                   <p className="text-[13px] text-ink-soft">
-                    Wygrana: przekaż firmę opiekunowi. Status „Klient”, osoba główna i zadania startowe: spotkanie startowe
+                    {alreadyClient
+                      ? "Firma jest już klientem — nowa umowa. Opiekun, osoba główna i zadania startowe: spotkanie startowe"
+                      : "Lead staje się klientem dopiero teraz: status „Klient”, opiekun, osoba główna i zadania startowe: spotkanie startowe"}
                     {opp.hasAdvance ? ", faktura zaliczkowa" : ""}
                     {opp.projectCardDone ? "" : ", Karta Projektu"} i harmonogram płatności do budżetu.
                   </p>
                   {canEdit && (
                     <div className="mt-3">
                       <FormDialog
-                        title="Konwersja na klienta"
-                        trigger="Konwertuj na klienta"
+                        title={alreadyClient ? "Przekazanie do realizacji" : "Konwersja na klienta"}
+                        trigger={alreadyClient ? "Przekaż do realizacji" : "Konwertuj na klienta"}
                         fields={[
                           { name: "ownerId", label: "Opiekun klienta", type: "select", options: options.users, required: true },
                           { name: "contactId", label: "Osoba główna", type: "select", options: clientContacts, emptyLabel: "— bez zmian —" },
@@ -456,8 +464,8 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                         }}
                         url={`/api/opportunities/${opp.id}/convert`}
                         redirectTo="/clients/{id}"
-                        submitLabel="Konwertuj"
-                        successMessage="Firma jest klientem"
+                        submitLabel={alreadyClient ? "Przekaż" : "Konwertuj"}
+                        successMessage={alreadyClient ? "Przekazano do realizacji" : "Lead jest klientem"}
                       />
                     </div>
                   )}

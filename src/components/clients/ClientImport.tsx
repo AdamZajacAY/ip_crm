@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/FormDialog";
 import { readError, toast } from "@/components/ui/Toaster";
 import { Pill } from "@/components/ui/primitives";
-import { CLIENT_STATUS_LABEL, ORG_TYPE_LABEL, labelOf } from "@/lib/domain";
+import { CLIENT_STATUS_LABEL, ORG_TYPE_LABEL, labelOf, type OrgArea } from "@/lib/domain";
 import { plural } from "@/lib/text";
 
 type Row = {
@@ -26,8 +26,12 @@ const RESULT: Record<Row["result"], { label: string; tone: "good" | "neutral" | 
   BLAD: { label: "✕ błąd", tone: "crit" },
 };
 
-/** Import klientów z CSV: wybór pliku → podgląd → dodanie. Ponowne wczytanie nie dubluje klientów. */
-export function ClientImport() {
+/**
+ * Import firm z CSV: wybór pliku → podgląd → dodanie. Ponowne wczytanie nie dubluje firm.
+ * Wiersz bez statusu trafia tam, skąd importujemy: w „Leadach” na listę docelową, w „Klientach” jako klient.
+ */
+export function ClientImport({ area }: { area: OrgArea }) {
+  const fallback = area === "clients" ? "KLIENT" : "CEL";
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -48,6 +52,7 @@ export function ClientImport() {
     const form = new FormData();
     form.set("file", file);
     form.set("mode", mode);
+    form.set("defaultStatus", fallback);
     setPending(true);
     try {
       const res = await fetch("/api/clients/import", { method: "POST", body: form });
@@ -60,7 +65,7 @@ export function ClientImport() {
         setCheck(body as Check);
         return;
       }
-      toast(body.message ?? "Dodano klientów", "ok");
+      toast(body.message ?? "Dodano", "ok");
       close();
       router.refresh();
     } finally {
@@ -75,12 +80,13 @@ export function ClientImport() {
         Import z CSV
       </button>
       {open && (
-        <Modal title="Import klientów z pliku CSV" onClose={close} wide>
+        <Modal title={area === "clients" ? "Import klientów z pliku CSV" : "Import leadów z pliku CSV"} onClose={close} wide>
           <div className="space-y-4 text-[13px]">
             <p className="text-ink-soft">
               Jeden wiersz = jedna organizacja. Wymagana jest <strong>Nazwa</strong> oraz <strong>Segment</strong> (A–D) albo{" "}
-              <strong>Typ organizacji</strong>. Pozostałe kolumny: Status, Miasto, Region, Adres, Strona www, NIP, Notatki. Klient o tej samej
-              nazwie nie zostanie dodany drugi raz. Osoby kontaktowe dodaj potem na karcie klienta (wymagają podstawy prawnej RODO).
+              <strong>Typ organizacji</strong>. Pozostałe kolumny: Status (puste = „{CLIENT_STATUS_LABEL[fallback]}”), Miasto, Region, Adres,
+              Strona www, NIP, Notatki. Firma o tej samej nazwie nie zostanie dodana drugi raz. Osoby kontaktowe dodaj potem na karcie firmy
+              (wymagają podstawy prawnej RODO).
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
@@ -136,7 +142,7 @@ export function ClientImport() {
                           <td className="font-semibold">{r.name || "—"}</td>
                           <td>{r.segment ?? "—"}</td>
                           <td>{r.orgType ? labelOf(ORG_TYPE_LABEL, r.orgType) : "—"}</td>
-                          <td>{r.status ? labelOf(CLIENT_STATUS_LABEL, r.status) : "Na liście docelowej"}</td>
+                          <td>{labelOf(CLIENT_STATUS_LABEL, r.status ?? fallback)}</td>
                           <td>{r.city ?? "—"}</td>
                           <td>
                             <Pill tone={RESULT[r.result].tone}>{RESULT[r.result].label}</Pill>
@@ -153,7 +159,7 @@ export function ClientImport() {
                     Anuluj
                   </button>
                   <button type="button" className="btn btn-primary" disabled={s.toAdd === 0 || pending} onClick={() => send("import")}>
-                    {pending ? "Dodaję…" : `Dodaj ${s.toAdd} ${plural(s.toAdd, "klienta", "klientów", "klientów")}`}
+                    {pending ? "Dodaję…" : `Dodaj ${s.toAdd} ${plural(s.toAdd, "firmę", "firmy", "firm")}`}
                   </button>
                 </div>
               </>

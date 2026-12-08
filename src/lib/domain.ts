@@ -114,6 +114,21 @@ export const CLIENT_STATUS_LABEL: Record<ClientStatus, string> = {
   NIEAKTYWNY: "Nieaktywny",
 };
 
+/**
+ * Lead to jeszcze nie klient. Firma jest leadem (menu „Leady”), dopóki wygranej szansy
+ * nie skonwertuje się na klienta — wtedy przechodzi do „Klientów”.
+ */
+export const LEAD_STATUSES = ["CEL", "KONTAKT", "ROZMOWY"] as const satisfies readonly ClientStatus[];
+export type OrgArea = "leads" | "clients";
+/** Nieaktywna firma zostaje u klientów, jeśli kiedyś podpisała umowę (byli klienci). */
+export function orgArea(status: string, hasContract = false): OrgArea {
+  return status === "KLIENT" || (status === "NIEAKTYWNY" && hasContract) ? "clients" : "leads";
+}
+/** Link do karty firmy; strona sama przekieruje, gdy status się zmienił. */
+export function orgHref(id: string, status?: string | null): string {
+  return `/${status ? orgArea(status) : "leads"}/${id}`;
+}
+
 export const DECISION_ROLES = [
   "DECYDENT",
   "PRZYGOTOWANIE_INWESTYCJI",

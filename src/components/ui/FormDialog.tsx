@@ -23,6 +23,8 @@ export type FieldSpec =
        * podgląd znalezionych wartości, które użytkownik wstawia do formularza jednym kliknięciem.
        */
       lookup?: { url: string; label: string };
+      /** Pole widać tylko, gdy wskazane pole jest puste (np. „nowa firma”, gdy nie wybrano z listy) */
+      onlyIfEmpty?: string;
     }
   | {
       name: string;
@@ -35,6 +37,7 @@ export type FieldSpec =
       /** Opcje filtrowane wartością innego pola (np. osoby danego klienta) */
       parentField?: string;
       emptyLabel?: string;
+      onlyIfEmpty?: string;
     }
   | { name: string; label: string; type: "checkbox"; hint?: string; half?: boolean }
   | { name: string; label: string; type: "checkboxes"; options: Option[]; hint?: string }
@@ -146,11 +149,19 @@ function initialState(fields: FieldSpec[], initial: FormValues): FormValues {
   return out;
 }
 
+function isConditionallyHidden(f: FieldSpec, values: FormValues): boolean {
+  return "onlyIfEmpty" in f && !!f.onlyIfEmpty && !!values[f.onlyIfEmpty];
+}
+
 function toBody(fields: FieldSpec[], values: FormValues) {
   const body: Record<string, unknown> = {};
   for (const f of fields) {
     if (!f.name) continue;
     const v = values[f.name];
+    if (isConditionallyHidden(f, values)) {
+      body[f.name] = null;
+      continue;
+    }
     switch (f.type) {
       case "checkbox":
         body[f.name] = !!v;
@@ -296,7 +307,7 @@ export function FormDialogBody({
       {description && <div className="-mt-1 mb-4 text-[13px] text-ink-soft">{description}</div>}
       <form onSubmit={submit} className="grid grid-cols-2 gap-x-4 gap-y-3.5">
         {fields.map((f, i) => {
-          if (f.type === "hidden") return null;
+          if (f.type === "hidden" || isConditionallyHidden(f, values)) return null;
           if (f.type === "section") {
             return (
               <p key={`s-${i}`} className="eyebrow col-span-2 mt-2 border-b border-line pb-1.5">

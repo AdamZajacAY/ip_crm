@@ -28,8 +28,8 @@ async function assertTarget(user: CurrentUser, t: { activityId?: string | null; 
   }
   if (t.clientId) {
     const c = await prisma.client.findUnique({ where: { id: t.clientId }, select: { ownerId: true } });
-    if (!c) throw new ApiError(404, "Nie znaleziono klienta");
-    if (!canWriteSales(user.role) && c.ownerId !== user.id) throw new ApiError(403, "Notatkę do klienta dodaje opiekun albo zespół sprzedaży");
+    if (!c) throw new ApiError(404, "Nie znaleziono firmy");
+    if (!canWriteSales(user.role) && c.ownerId !== user.id) throw new ApiError(403, "Notatkę do firmy dodaje opiekun albo zespół sprzedaży");
     return "client";
   }
   throw new ApiError(422, "Notatka musi czegoś dotyczyć");

@@ -25,7 +25,7 @@ export async function touchLastContact(
   ]);
 }
 
-/** Klient z listy docelowej po pierwszej rozmowie przechodzi do „w rozmowach". */
+/** Lead z listy docelowej po pierwszym kontakcie przechodzi do „pierwszy kontakt”, po spotkaniu — do „w rozmowach”. Klientem zostaje dopiero po konwersji. */
 export async function promoteClientStatus(clientId: string, to: "KONTAKT" | "ROZMOWY") {
   const from = to === "ROZMOWY" ? ["CEL", "KONTAKT"] : ["CEL"];
   await prisma.client.updateMany({ where: { id: clientId, status: { in: from } }, data: { status: to } });

@@ -145,8 +145,20 @@ export function opportunityFields(
 ): FieldSpec[] {
   const fields: FieldSpec[] = [{ name: "title", label: "Nazwa szansy", type: "text", required: true, placeholder: "np. Kwartał przy ul. …" }];
   if (withClient) {
-    fields.push({ name: "clientId", label: "Klient", type: "select", options: opts.clients, required: true });
-    fields.push({ name: "path", label: "Ścieżka", type: "select", options: optionsOf(PATH_LABEL), required: true, half: true });
+    fields.push(
+      { name: "clientId", label: "Firma", type: "select", options: opts.clients, emptyLabel: "+ Nowa firma — wpisz nazwę poniżej" },
+      { name: "newClientName", label: "Nazwa nowej firmy", type: "text", onlyIfEmpty: "clientId", half: true },
+      {
+        name: "newClientOrgType",
+        label: "Typ organizacji",
+        type: "select",
+        options: optionsOf(ORG_TYPE_LABEL),
+        onlyIfEmpty: "clientId",
+        half: true,
+        hint: "Z typu wynika segment A–D",
+      },
+      { name: "path", label: "Ścieżka", type: "select", options: optionsOf(PATH_LABEL), required: true, half: true },
+    );
   }
   fields.push(
     { name: "source", label: "Źródło leada", type: "select", options: sourceOptions, required: true, half: true },
@@ -214,7 +226,7 @@ export function activityFields(
     { type: "section", label: "Z kim" },
   ];
   if (!("clientId" in fixed) && !("opportunityId" in fixed)) {
-    fields.push({ name: "clientId", label: "Klient", type: "select", options: opts.clients, half: true });
+    fields.push({ name: "clientId", label: "Firma", type: "select", options: opts.clients, half: true });
   }
   if (!("contactId" in fixed)) {
     fields.push({ name: "contactId", label: "Osoba", type: "select", options: opts.contacts, parentField: "clientId", half: true });

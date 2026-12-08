@@ -16,7 +16,7 @@ import { audit } from "@/server/services/audit";
 export const GET = withAuth("clients", async () => csvResponse(clientCsvTemplate(), "klienci-szablon.csv"));
 
 /**
- * Import klientów z CSV. Formularz multipart: file, mode.
+ * Import firm (leadów albo klientów) z CSV. Formularz multipart: file, mode, defaultStatus.
  * mode=check — tylko podgląd (co zostanie dodane, co już jest, co ma błąd);
  * mode=import — dodaje wiersze z wynikiem „DODAJ”.
  */
@@ -31,6 +31,8 @@ export const POST = withAuth("clients", async (user, req) => {
   if (!(file instanceof File) || file.size === 0) throw new ApiError(422, "Wybierz plik CSV.");
   if (file.size > MAX_CLIENT_CSV_BYTES) throw new ApiError(413, "Plik jest za duży (limit 1 MB).");
   const mode = form.get("mode") === "import" ? "import" : "check";
+  // Wiersz bez statusu: import z „Klientów” zakłada klienta, z „Leadów” — firmę na liście docelowej.
+  const fallbackStatus = form.get("defaultStatus") === "KLIENT" ? "KLIENT" : "CEL";
   const fileName = file.name.slice(0, 200) || "plik.csv";
 
   let rows: ClientImportRow[];
@@ -72,11 +74,11 @@ export const POST = withAuth("clients", async (user, req) => {
 
   if (mode === "check") return ok({ rows: view, summary });
 
-  if (toAdd.length === 0) throw new ApiError(422, "W pliku nie ma nowych klientów do dodania.");
+  if (toAdd.length === 0) throw new ApiError(422, "W pliku nie ma nowych firm do dodania.");
   const created = await prisma.$transaction(
     toAdd.map((r) =>
       prisma.client.create({
-        data: { ...r.data!, ownerId: r.data!.ownerId ?? user.id },
+        data: { ...r.data!, status: r.data!.status ?? fallbackStatus, ownerId: r.data!.ownerId ?? user.id },
         select: { id: true, name: true, segment: true },
       }),
     ),
@@ -87,7 +89,7 @@ export const POST = withAuth("clients", async (user, req) => {
   return ok({
     created: created.length,
     summary,
-    message: `Dodano ${created.length} ${plural(created.length, "klienta", "klientów", "klientów")}${
+    message: `Dodano ${created.length} ${plural(created.length, "firmę", "firmy", "firm")}${
       summary.existing ? `, pominięto ${summary.existing} (już są)` : ""
     }${summary.errors ? `, ${summary.errors} ${plural(summary.errors, "wiersz", "wiersze", "wierszy")} z błędem` : ""}.`,
   });

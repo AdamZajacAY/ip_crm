@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import { ACTIVITY_KIND_LABEL, RECURRENCE_SHORT, type ActivityKind, type Recurrence } from "@/lib/domain";
+import { ACTIVITY_KIND_LABEL, RECURRENCE_SHORT, orgHref, type ActivityKind, type Recurrence } from "@/lib/domain";
 import { activityInitial } from "@/lib/forms";
 import { dayKey, formatDate, formatDateTime, formatWhen } from "@/lib/format";
 import { canWriteSales } from "@/lib/rbac";
@@ -31,7 +31,7 @@ export const activitySelect = {
   partnerId: true,
   eventId: true,
   owner: { select: { fullName: true } },
-  client: { select: { name: true } },
+  client: { select: { name: true, status: true } },
   contact: { select: { fullName: true } },
   opportunity: { select: { title: true } },
   partner: { select: { fullName: true } },
@@ -71,9 +71,9 @@ export function toActivityItem(a: Row, user: CurrentUser, now: Date = new Date()
     })),
     owner: a.owner.fullName,
     context: [
-      a.client && { label: a.client.name, href: `/clients/${a.clientId}` },
+      a.client && { label: a.client.name, href: orgHref(a.clientId!, a.client.status) },
       a.opportunity && { label: a.opportunity.title, href: `/pipeline/${a.opportunityId}` },
-      a.contact && { label: a.contact.fullName, href: a.clientId ? `/clients/${a.clientId}` : null },
+      a.contact && { label: a.contact.fullName, href: a.clientId ? orgHref(a.clientId, a.client?.status) : null },
       a.partner && { label: `Partner: ${a.partner.fullName}`, href: "/sources/rekomendacje" },
       a.event && { label: a.event.name, href: "/sources/konferencje" },
     ].filter(Boolean) as ActivityItem["context"],

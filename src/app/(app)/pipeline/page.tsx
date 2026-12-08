@@ -45,7 +45,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     ...(mine ? { OR: [{ ownerId: user.id }, { teamLeadId: user.id }] } : {}),
   };
 
-  const [open, closed, options] = await Promise.all([
+  const [open, closed, options, unconverted] = await Promise.all([
     prisma.opportunity.findMany({
       where: { ...where, stage: { notIn: ["UMOWA", "PRZEGRANA", "REZYGNACJA"] } },
       orderBy: { updatedAt: "desc" },
@@ -77,6 +77,12 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       _count: { _all: true },
     }),
     formOptions(),
+    // Wygrane, które jeszcze nie są klientem — konwersja zamyka proces sprzedaży.
+    prisma.opportunity.findMany({
+      where: { ...where, stage: "UMOWA", convertedAt: null },
+      orderBy: { closedAt: "asc" },
+      select: { id: true, title: true, client: { select: { name: true } } },
+    }),
   ]);
 
   const todayStart = warsawMidnight(dayKey(now));
@@ -217,6 +223,23 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             Czynniki wygranych i przegranych →
           </Link>
         </div>
+        {unconverted.length > 0 && (
+          <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-[13px]">
+            {unconverted.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-bold text-warn" aria-hidden="true">
+                  !
+                </span>
+                <span>
+                  <strong>{o.client.name}</strong> <span className="text-muted">· {o.title} · umowa, jeszcze nie klient</span>
+                </span>
+                <Link href={`/pipeline/${o.id}`} className="link ml-auto font-semibold">
+                  Konwertuj na klienta →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </>
   );

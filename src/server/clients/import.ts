@@ -50,7 +50,7 @@ export const CLIENT_CSV_COLUMNS = ["Nazwa", "Segment", "Typ organizacji", "Statu
 export function clientCsvTemplate(): string {
   return toCsv([
     CLIENT_CSV_COLUMNS,
-    ["Przykładowy TBS sp. z o.o.", "B", "TBS", "Klient", "Warszawa", "mazowieckie", "", "", "", "Usuń ten wiersz i wpisz swoich klientów"],
+    ["Przykładowy TBS sp. z o.o.", "B", "TBS", "Klient", "Warszawa", "mazowieckie", "", "", "", "Usuń ten wiersz i wpisz swoje firmy"],
   ]);
 }
 
