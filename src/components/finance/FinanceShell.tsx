@@ -6,11 +6,12 @@ import type { Tone } from "@/lib/finance/insights";
 import { BASE_SCENARIO, PRESET_SCENARIOS, sameScenario, scenarioToQuery, type PresetKey, type Scenario } from "@/lib/finance/model";
 import { formatDateTime } from "@/lib/format";
 
-export type FinanceTab = "przeglad" | "wynik" | "prognoza" | "budzety" | "projekty" | "koszty" | "kontrola" | "import";
+export type FinanceTab = "przeglad" | "wynik" | "plan" | "prognoza" | "budzety" | "projekty" | "koszty" | "kontrola" | "import";
 
 const TABS: { key: FinanceTab; path: string; label: string; scenario: boolean }[] = [
   { key: "przeglad", path: "/finance", label: "Przegląd", scenario: true },
   { key: "wynik", path: "/finance/wynik", label: "Wynik i wskaźniki", scenario: true },
+  { key: "plan", path: "/finance/plan", label: "Plan rentowności", scenario: false },
   { key: "prognoza", path: "/finance/prognoza", label: "Prognoza i scenariusze", scenario: true },
   { key: "budzety", path: "/finance/budzety", label: "Budżety", scenario: false },
   { key: "projekty", path: "/finance/projekty", label: "Projekty i pipeline", scenario: true },

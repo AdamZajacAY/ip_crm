@@ -153,6 +153,19 @@ danych. Import arkusza nadpisze je tylko wtedy, gdy zakładka Założenia ma wie
 Cel marży (domyślnie 15%) dotyczy marży EBIT. Uzgodnienie z arkuszem w Kontroli danych liczy dalej logiką arkusza —
 zgodność sum oznacza, że import jest kompletny.
 
+### Plan rentowności (droga do celu marży EBIT)
+
+Zakładka **Finanse → Plan rentowności** liczy z budżetu, ile nowych umów trzeba podpisać w roku, żeby marża EBIT
+osiągnęła cel zarządu, i ile wystarczy, żeby wynik netto wyszedł na zero. Warianty: „Tylko sprzedaż” (koszty jak
+w budżecie) i rekomendowany „Sprzedaż i dyscyplina kosztów” (honoraria +10%, zaliczka 20%, premie tylko z nadwyżki ponad
+cel, podwyżki wstrzymane, koszty operacyjne −10%); „Przelicz z własnymi założeniami” pozwala zmienić każdą dźwignię
+(parametry w adresie strony, nic się nie zapisuje). Strona pokazuje plan sprzedaży na kwartały, liczbę umów, lejek
+(spotkania → analizy chłonności → umowy) wobec celów KPI, cele wskaźników i działania z ich wpływem na plan.
+
+Założenia planu (w `src/lib/finance/plan.ts`): sprzedaż rozłożona 35/35/20/10% na kwartały; nowa umowa płaci zaliczkę
+miesiąc po podpisaniu, potem koncepcję (25% reszty) po 3 miesiącach, projekt budowlany (35%) po 7, wykonawczy (30%) po 11,
+nadzór (10%) później; średnia umowa = mediana wartości umów projektowych z budżetu; konwersje lejka z celów KPI.
+
 ### Kategorie i budżety
 
 Wszystkie wydatki mają jedną listę kategorii — tę samą w zakładkach Koszty, Budżety, w CSV i w wykonaniu:
@@ -339,7 +352,7 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 - `src/server/services/privacy.ts` — anonimizacja, eksport, sprzeciw, lista wykluczeń, przegląd retencji
 - `src/server/services/password.ts`, `totp.ts`, `twoFactor.ts`, `crypto.ts` — hasła, 2FA, szyfrowanie sekretów
 - `src/server/api.ts` — bramka API (logowanie, uprawnienia, CSRF, limit rozmiaru zapytań)
-- `src/lib/finance/model.ts` — model budżetu (rachunek wyników, gotówka, scenariusze, poprawki wobec arkusza `Fixes`); `ratios.ts` — sprawozdania i wskaźniki; `insights.ts` — najważniejsze punkty,
+- `src/lib/finance/model.ts` — model budżetu (rachunek wyników, gotówka, scenariusze, poprawki wobec arkusza `Fixes`); `ratios.ts` — sprawozdania i wskaźniki; `plan.ts` — plan dojścia do celu marży; `insights.ts` — najważniejsze punkty,
   predykcja i kontrola danych; `budgets.ts` — budżety kategorii (plan z danych, decyzje zarządu, wykonanie);
   `dict.ts` — słowniki, w tym lista kategorii i reguły przypisania pozycji do kategorii
 - `src/server/finance/` — odczyt .xlsx bez zewnętrznej biblioteki (`xlsx.ts`, `workbook.ts`), CSV (`csv.ts`),
