@@ -77,8 +77,10 @@ export function formatTime(value: Date | string): string {
 /** Termin aktywności: z godziną albo sam dzień; zakres od–do dla spotkań. */
 export function formatWhen(dueAt: Date | string | null, endAt: Date | string | null, hasTime: boolean): string {
   if (!dueAt) return "bez terminu";
-  if (!hasTime) return formatDate(dueAt);
-  if (endAt && dayKey(dueAt) === dayKey(endAt)) return `${formatDateTime(dueAt)}–${formatTime(endAt)}`;
+  const multiDay = !!endAt && dayKey(dueAt) !== dayKey(endAt);
+  if (!hasTime) return multiDay ? `${formatDate(dueAt)} – ${formatDate(endAt)}` : formatDate(dueAt);
+  if (endAt && !multiDay) return `${formatDateTime(dueAt)}–${formatTime(endAt)}`;
+  if (endAt) return `${formatDateTime(dueAt)} – ${formatDateTime(endAt)}`;
   return formatDateTime(dueAt);
 }
 

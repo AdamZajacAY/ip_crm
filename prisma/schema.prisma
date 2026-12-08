@@ -68,6 +68,8 @@ model User {
   budgetImports     FinanceBudget[]    @relation("BudgetImporter")
   driveSources      FinanceDriveSource[]
   categoryBudgets   FinanceCategoryBudget[]
+  notes             Note[]             @relation("NoteAuthor")
+  convertedOpps     Opportunity[]      @relation("OpportunityConverter")
 
   @@index([role, isActive])
   @@map("uzytkownicy")
@@ -137,6 +139,7 @@ model Client {
   opportunities Opportunity[]
   activities    Activity[]
   handovers     Handover[]
+  noteThread    Note[]
 
   @@index([segment, status])
   @@index([onTargetList])
@@ -266,6 +269,10 @@ model Opportunity {
   hasAdvance        Boolean   @default(false)
   hasStagedPayments Boolean   @default(false)
   projectCardDone   Boolean   @default(false)
+  /// Konwersja wygranej szansy na klienta: opiekun, osoba główna, zadania startowe
+  convertedAt       DateTime?
+  convertedById     String?
+  convertedBy       User?     @relation("OpportunityConverter", fields: [convertedById], references: [id], onDelete: SetNull)
 
   notes     String?
   createdAt DateTime @default(now())
@@ -275,6 +282,7 @@ model Opportunity {
   stageChanges StageChange[]
   activities   Activity[]
   outreach     OutreachSequence?
+  noteThread   Note[]
 
   @@index([path, stage])
   @@index([clientId])
@@ -356,14 +364,49 @@ model Activity {
 
   completedAt DateTime?
   outcome     String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+
+  /// Powtarzanie: DZIENNIE (dni robocze) | TYGODNIOWO | CO_2_TYGODNIE | MIESIECZNIE | KWARTALNIE.
+  /// Po odhaczeniu tworzy się następne wystąpienie z tym samym `seriesId`.
+  recurrence      String?
+  /// Ostatni dzień, w którym seria może mieć wystąpienie
+  recurrenceUntil DateTime?
+  /// Identyfikator serii = id pierwszego wystąpienia
+  seriesId        String?
+  /// Archiwum: znika z list i przypomnień, zostaje w historii i wskaźnikach
+  archivedAt      DateTime?
+
+  notes     Note[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([ownerId, completedAt])
+  @@index([seriesId])
   @@index([dueAt])
   @@index([clientId])
   @@index([opportunityId])
   @@map("aktywnosci")
+}
+
+/// Notatka z datą i autorem — do aktywności (spotkanie, telefon, zadanie), szansy albo klienta.
+/// Dokładnie jeden z celów jest ustawiony (CHECK w migracji).
+model Note {
+  id            String       @id @default(cuid())
+  body          String
+  authorId      String?
+  author        User?        @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  activityId    String?
+  activity      Activity?    @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  clientId      String?
+  client        Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([activityId])
+  @@index([opportunityId])
+  @@index([clientId])
+  @@map("notatki")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -39,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     seesKpi ? sourceAnalysis(year) : null,
     seesKpi ? timeByCategory(week) : null,
     prisma.activity.findMany({
-      where: { ownerId: user.id, completedAt: null, dueAt: { gte: now } },
+      where: { ownerId: user.id, completedAt: null, archivedAt: null, dueAt: { gte: now } },
       orderBy: { dueAt: "asc" },
       take: 6,
       select: {
@@ -281,7 +281,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   );
 }
 
-const KIND_SHORT: Record<string, string> = { SPOTKANIE: "Spotkanie", ROZMOWA: "Rozmowa", FOLLOW_UP: "Follow-up", ZADANIE: "Zadanie" };
+const KIND_SHORT: Record<string, string> = { SPOTKANIE: "Spotkanie", ROZMOWA: "Telefon", FOLLOW_UP: "Follow-up", ZADANIE: "Zadanie" };
 
 function UpcomingList({
   items,

@@ -3,6 +3,7 @@ import { BUDGET_DISTRIBUTIONS, BUDGET_LINES } from "@/lib/finance/dict";
 import {
   ACTIVITY_KINDS,
   ANNOUNCEMENT_SOURCES,
+  RECURRENCES,
   CLIENT_STATUSES,
   CONSENT_SOURCES,
   DATA_SOURCES,
@@ -224,7 +225,11 @@ const activityFields = {
   /** Dzień "YYYY-MM-DD"; z `timeFrom` staje się terminem z godziną */
   date: z.union([z.string().regex(DATE_RE), z.null(), z.literal("")]).optional(),
   timeFrom: optTime,
+  /** Dzień zakończenia, gdy spotkanie trwa kilka dni; pusty = ten sam dzień */
+  dateTo: z.union([z.string().regex(DATE_RE), z.null(), z.literal("")]).optional(),
   timeTo: optTime,
+  recurrence: optEnum(RECURRENCES),
+  recurrenceUntil: z.union([z.string().regex(DATE_RE), z.null(), z.literal("")]).optional(),
   location: optText(300),
   newContact: z.boolean().optional(),
   /** Już się odbyło — zapisuje od razu jako zrobione */
@@ -232,7 +237,31 @@ const activityFields = {
   outcome: optText(),
 };
 export const activityCreateSchema = z.object(activityFields);
-export const activityPatchSchema = z.object(activityFields).partial();
+export const activityPatchSchema = z
+  .object(activityFields)
+  .partial()
+  .extend({ archived: z.boolean().optional() });
+
+// ── Notatki ──────────────────────────────────────────────────────────────────
+export const noteCreateSchema = z
+  .object({
+    body: requiredText(5000),
+    activityId: optId,
+    opportunityId: optId,
+    clientId: optId,
+  })
+  .refine((v) => [v.activityId, v.opportunityId, v.clientId].filter(Boolean).length === 1, {
+    message: "Notatka musi dotyczyć jednej aktywności, szansy albo klienta",
+  });
+export const notePatchSchema = z.object({ body: requiredText(5000) });
+
+/** Konwersja wygranej szansy na klienta. */
+export const convertSchema = z.object({
+  ownerId: optId,
+  contactId: optId,
+  starterTasks: z.boolean().optional(),
+  startDate: z.union([z.string().regex(DATE_RE), z.null(), z.literal("")]).optional(),
+});
 
 // ── Źródła leadów ────────────────────────────────────────────────────────────
 export const partnerCreateSchema = z.object({

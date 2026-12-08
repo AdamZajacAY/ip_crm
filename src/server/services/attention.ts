@@ -35,6 +35,7 @@ export async function attentionFor(user: CurrentUser, now: Date = new Date()): P
       where: {
         ...mine,
         completedAt: null,
+        archivedAt: null,
         OR: [
           { hasTime: true, dueAt: { lt: now } },
           { hasTime: false, dueAt: { lt: todayStart } },
@@ -113,7 +114,7 @@ export async function attentionFor(user: CurrentUser, now: Date = new Date()): P
       where: {
         ...mine,
         stage: { notIn: TERMINAL },
-        activities: { none: { completedAt: null } },
+        activities: { none: { completedAt: null, archivedAt: null } },
       },
       select: { id: true, title: true },
       take: 6,

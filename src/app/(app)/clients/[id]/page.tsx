@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityList } from "@/components/activities/ActivityList";
+import { ContactStrip, QuickAdd } from "@/components/activities/ContactStrip";
+import { NoteComposer, NoteEntry } from "@/components/notes/Notes";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
@@ -24,11 +26,12 @@ import {
   lcFirst,
   type Segment,
 } from "@/lib/domain";
-import { formatDate, formatMoney, toDateInput } from "@/lib/format";
+import { dayKey, formatDate, formatDateTime, formatMoney, toDateInput } from "@/lib/format";
 import { canErasePersonalData, canRead } from "@/lib/rbac";
-import { activityFields, clientFields, contactFields, handoverFields, opportunityFields } from "@/lib/forms";
+import { clientFields, contactFields, handoverFields, opportunityFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
+import { contactStats } from "@/server/activityStats";
 import { activitySelect, toActivityItem } from "@/server/activityView";
 import { formOptions } from "@/server/options";
 import { requireModule } from "@/server/session";
@@ -51,7 +54,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { updatedAt: "desc" }],
           select: { id: true, title: true, path: true, stage: true, source: true, value: true, leadDate: true, closedAt: true },
         },
-        activities: { orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { dueAt: "desc" }], take: 40, select: activitySelect },
+        activities: {
+          where: { archivedAt: null },
+          orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { dueAt: "desc" }],
+          take: 40,
+          select: activitySelect,
+        },
+        noteThread: {
+          orderBy: { createdAt: "desc" },
+          select: { id: true, body: true, createdAt: true, authorId: true, author: { select: { fullName: true } } },
+        },
         handovers: { orderBy: { handoverDate: "desc" }, include: { projectManager: { select: { fullName: true } } } },
       },
     }),
@@ -72,6 +84,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const segment = client.segment as Segment;
   const open = client.opportunities.filter((o) => !isTerminalStage(o.stage));
   const activities = client.activities.map((a) => toActivityItem(a, user));
+  const stats = await contactStats({ clientId: client.id });
+  const canNote = salesWriter || client.ownerId === user.id;
+  const notes = client.noteThread.map((n) => ({
+    id: n.id,
+    body: n.body,
+    author: n.author?.fullName ?? "—",
+    at: formatDateTime(n.createdAt),
+    canEdit: n.authorId === user.id || salesWriter,
+  }));
+  const won = client.opportunities.filter((o) => o.stage === "UMOWA").length;
 
   const clientInitial = {
     name: client.name,
@@ -131,6 +153,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             />
           </>
         }
+      />
+
+      <ContactStrip
+        stats={stats}
+        extra={{ label: "Szanse", value: open.length, hint: won ? `otwarte · ${won} wygrane` : "otwarte" }}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -320,20 +347,37 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </Card>
 
           <Card
-            title="Aktywności"
+            title="Zadania, spotkania i telefony"
+            description={
+              stats.archived ? (
+                <Link href="/activities?sekcja=archiwum" className="hover:underline">
+                  {stats.archived} w archiwum
+                </Link>
+              ) : undefined
+            }
             action={
-              <FormDialog
-                title="Nowa aktywność"
-                trigger="+ Dodaj"
-                triggerSize="sm"
-                fields={activityFields(options, { fixed: { clientId: client.id }, salesWriter })}
-                initial={{ clientId: client.id, kind: "ROZMOWA", ownerId: user.id }}
-                url="/api/activities"
-                successMessage="Dodano"
+              <QuickAdd
+                options={options}
+                salesWriter={salesWriter}
+                fixed={{ clientId: client.id }}
+                initial={{ clientId: client.id, ownerId: user.id, date: dayKey(new Date()) }}
               />
             }
           >
             <ActivityList items={activities} options={options} salesWriter={salesWriter} empty="Brak aktywności z tym klientem." />
+          </Card>
+
+          <Card title="Notatki" description={notes.length ? `${notes.length}` : undefined}>
+            {canNote && <NoteComposer target={{ clientId: client.id }} placeholder="Notatka o kliencie — ustalenia, preferencje, ryzyka…" />}
+            {notes.length > 0 ? (
+              <div className={`space-y-3 ${canNote ? "mt-4 border-t border-line pt-4" : ""}`}>
+                {notes.map((n) => (
+                  <NoteEntry key={n.id} note={n} />
+                ))}
+              </div>
+            ) : (
+              !canNote && <p className="text-[13px] text-muted">Brak notatek.</p>
+            )}
           </Card>
         </div>
 

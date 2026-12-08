@@ -84,7 +84,7 @@ export async function weeklyValues(periods: Period[], now: Date = new Date()): P
     }),
     prisma.activity.findMany({
       where: { dueAt: { gte: from, lt: to } },
-      select: { kind: true, dueAt: true, completedAt: true, newContact: true },
+      select: { kind: true, dueAt: true, completedAt: true, newContact: true, archivedAt: true },
     }),
     prisma.publication.findMany({
       where: { status: "OPUBLIKOWANA", publishedAt: { gte: from, lt: to } },
@@ -126,7 +126,8 @@ export async function weeklyValues(periods: Period[], now: Date = new Date()): P
     let onTime = 0;
     for (const a of acts) {
       if (a.kind !== "FOLLOW_UP" || !a.dueAt || !inPeriod(a.dueAt, w)) continue;
-      if (!a.completedAt && !dueDayOver(a.dueAt, now)) continue;
+      // Niezrobiony follow-up odłożony do archiwum „nie dotyczy” — nie liczy się jako zaległy.
+      if (!a.completedAt && (a.archivedAt || !dueDayOver(a.dueAt, now))) continue;
       due++;
       if (doneOnTime(a.completedAt, a.dueAt)) onTime++;
     }

@@ -18,10 +18,11 @@ import {
   type SalesPath,
   type Stage,
 } from "@/lib/domain";
-import { addDays, daysUntil, formatDateShort, formatMoney } from "@/lib/format";
+import { addDays, dayKey, daysUntil, formatDateShort, formatMoney, warsawMidnight } from "@/lib/format";
 import { opportunityFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
-import { canSeeFinancials } from "@/lib/rbac";
+import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
+import { canEditOpportunity } from "@/server/access";
 import { formOptions } from "@/server/options";
 import { requireModule } from "@/server/session";
 
@@ -55,15 +56,19 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         source: true,
         value: true,
         submissionDeadline: true,
+        clientId: true,
+        contactId: true,
+        ownerId: true,
+        teamLeadId: true,
         client: { select: { name: true, segment: true } },
         owner: { select: { fullName: true } },
         gate: { select: { scores: true, boardDecision: true } },
         activities: {
-          where: { completedAt: null },
-          orderBy: { dueAt: "asc" },
-          take: 1,
-          select: { title: true, dueAt: true, hasTime: true },
+          where: { archivedAt: null },
+          orderBy: { dueAt: { sort: "asc", nulls: "last" } },
+          select: { kind: true, title: true, dueAt: true, hasTime: true, completedAt: true },
         },
+        _count: { select: { noteThread: true } },
       },
     }),
     prisma.opportunity.groupBy({
@@ -74,10 +79,17 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     formOptions(),
   ]);
 
+  const todayStart = warsawMidnight(dayKey(now));
   const cards: BoardCard[] = open.map((o) => {
-    const next = o.activities[0];
+    const openActs = o.activities.filter((a) => !a.completedAt);
+    const doneActs = o.activities.filter((a) => a.completedAt);
+    const late = (a: { dueAt: Date | null; hasTime: boolean }) => !!a.dueAt && (a.hasTime ? a.dueAt < now : a.dueAt < todayStart);
+    const next = openActs[0];
     const due = next?.dueAt ?? null;
-    const overdue = !!due && (next.hasTime ? due < now : (daysUntil(due, now) ?? 0) < 0);
+    const overdue = !!next && late(next);
+    const lastContact = doneActs
+      .filter((a) => (a.kind === "SPOTKANIE" || a.kind === "ROZMOWA") && a.dueAt && a.dueAt <= now)
+      .reduce<Date | null>((m, a) => (!m || (a.dueAt as Date) > m ? (a.dueAt as Date) : m), null);
     const deadlineDays = o.submissionDeadline ? daysUntil(o.submissionDeadline, now) : null;
     return {
       id: o.id,
@@ -90,6 +102,17 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       value: financial ? o.value : undefined,
       gate: o.gate ? { total: gateTotal(o.gate.scores), decision: gateDecision(o.gate) } : null,
       nextStep: next ? { label: next.title, due: due ? formatDateShort(due) : null, overdue } : null,
+      clientId: o.clientId,
+      contactId: o.contactId,
+      canEdit: canEditOpportunity(user, o),
+      counts: {
+        meetings: doneActs.filter((a) => a.kind === "SPOTKANIE").length,
+        calls: doneActs.filter((a) => a.kind === "ROZMOWA").length,
+        open: openActs.length,
+        overdue: openActs.filter(late).length,
+        notes: o._count.noteThread,
+      },
+      lastContactDays: lastContact ? Math.max(0, -(daysUntil(lastContact, now) ?? 0)) : null,
       deadline:
         deadlineDays !== null && deadlineDays >= 0
           ? { label: `złożenie ${formatDateShort(o.submissionDeadline)} · ${deadlineDays} dni`, days: deadlineDays }
@@ -169,7 +192,15 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         {financial && totalValue > 0 ? <> · {formatMoney(totalValue, true)} honorariów w grze</> : null}
       </p>
 
-      <PipelineBoard columns={columns} cards={cards} showValue={financial} />
+      <PipelineBoard
+        columns={columns}
+        cards={cards}
+        showValue={financial}
+        options={options}
+        salesWriter={canWriteSales(user.role)}
+        userId={user.id}
+        today={dayKey(now)}
+      />
 
       <Card className="mt-6" title="Zamknięte w ostatnich 90 dniach" padded>
         <div className="flex flex-wrap gap-x-8 gap-y-2 text-[13px]">

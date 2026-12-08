@@ -1,6 +1,7 @@
 import type { FieldSpec, Option } from "@/components/ui/FormDialog";
 import {
   ACTIVITY_KIND_LABEL,
+  RECURRENCE_LABEL,
   ANNOUNCEMENT_SOURCE_LABEL,
   CLIENT_STATUS_LABEL,
   CONSENT_SOURCE_LABEL,
@@ -194,10 +195,23 @@ export function activityFields(
       ? ([{ name: "ownerId", label: "Wykonawca", type: "select", options: opts.users, half: true }] as FieldSpec[])
       : []),
     { name: "title", label: "Tytuł", type: "text", required: true },
-    { name: "date", label: "Dzień", type: "date", half: true, hint: "Spotkanie i rozmowa wymagają daty" },
-    { name: "timeFrom", label: "Od", type: "time", half: true },
-    { name: "timeTo", label: "Do", type: "time", half: true },
-    { name: "location", label: "Miejsce / link", type: "text", half: true },
+    { type: "section", label: "Termin" },
+    { name: "date", label: "Od — dzień", type: "date", half: true, hint: "Spotkanie i telefon wymagają daty" },
+    { name: "timeFrom", label: "Od — godzina", type: "time", half: true },
+    { name: "dateTo", label: "Do — dzień", type: "date", half: true, hint: "Tylko gdy trwa kilka dni" },
+    { name: "timeTo", label: "Do — godzina", type: "time", half: true, hint: "Spotkanie z godziną wymaga końca" },
+    {
+      name: "recurrence",
+      label: "Powtarzaj",
+      type: "select",
+      options: optionsOf(RECURRENCE_LABEL),
+      emptyLabel: "Nie powtarzaj",
+      half: true,
+      hint: "Następne wystąpienie powstaje po odhaczeniu",
+    },
+    { name: "recurrenceUntil", label: "Powtarzaj do", type: "date", half: true },
+    { name: "location", label: "Miejsce / link", type: "text" },
+    { type: "section", label: "Z kim" },
   ];
   if (!("clientId" in fixed) && !("opportunityId" in fixed)) {
     fields.push({ name: "clientId", label: "Klient", type: "select", options: opts.clients, half: true });
@@ -212,8 +226,9 @@ export function activityFields(
   fields.push(
     { name: "newContact", label: "Rozmowa z nowym kontaktem", type: "checkbox", half: true, hint: "Liczy się do wskaźnika „≥ 3 tygodniowo”" },
     { name: "completed", label: "Już się odbyło / zrobione", type: "checkbox", half: true },
-    { name: "description", label: "Opis", type: "textarea" },
-    { name: "outcome", label: "Wynik / notatka po", type: "textarea" },
+    { type: "section", label: "Opis" },
+    { name: "description", label: "Opis / agenda", type: "textarea" },
+    { name: "outcome", label: "Wynik", type: "textarea", hint: "Kolejne notatki dodasz przyciskiem „Notatka” na liście" },
   );
   return fields;
 }
@@ -381,7 +396,10 @@ export function activityInitial(a: {
   newContact: boolean;
   completedAt: Date | null;
   outcome: string | null;
+  recurrence?: string | null;
+  recurrenceUntil?: Date | null;
 }): Record<string, string | boolean | null> {
+  const endDay = a.endAt ? toDateInput(a.endAt) : "";
   return {
     kind: a.kind,
     ownerId: a.ownerId,
@@ -389,7 +407,10 @@ export function activityInitial(a: {
     description: a.description ?? "",
     date: toDateInput(a.dueAt),
     timeFrom: a.hasTime && a.dueAt ? toDateTimeInput(a.dueAt).slice(11) : "",
+    dateTo: endDay && endDay !== toDateInput(a.dueAt) ? endDay : "",
     timeTo: a.hasTime && a.endAt ? toDateTimeInput(a.endAt).slice(11) : "",
+    recurrence: a.recurrence ?? "",
+    recurrenceUntil: toDateInput(a.recurrenceUntil ?? null),
     location: a.location ?? "",
     clientId: a.clientId ?? "",
     contactId: a.contactId ?? "",

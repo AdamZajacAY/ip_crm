@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityList } from "@/components/activities/ActivityList";
+import { ContactStrip, QuickAdd } from "@/components/activities/ContactStrip";
+import { NoteComposer, NoteEntry } from "@/components/notes/Notes";
 import { CloseDialog } from "@/components/pipeline/CloseDialog";
 import { GateCard } from "@/components/pipeline/GateCard";
 import { ActionButton } from "@/components/ui/ActionButton";
@@ -25,11 +27,12 @@ import {
   type SalesPath,
   type Stage,
 } from "@/lib/domain";
-import { daysUntil, formatDate, formatDateTime, formatMoney, formatNumber, toDateInput } from "@/lib/format";
-import { activityFields, opportunityFields } from "@/lib/forms";
+import { dayKey, daysUntil, formatDate, formatDateTime, formatMoney, formatNumber, toDateInput } from "@/lib/format";
+import { opportunityFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canDecideBoard, canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { canEditOpportunity } from "@/server/access";
+import { contactStats } from "@/server/activityStats";
 import { activitySelect, toActivityItem } from "@/server/activityView";
 import { formOptions } from "@/server/options";
 import { requireModule } from "@/server/session";
@@ -61,8 +64,17 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           include: { assessedBy: { select: { fullName: true } }, boardDecidedBy: { select: { fullName: true } } },
         },
         stageChanges: { orderBy: { changedAt: "desc" }, include: { changedBy: { select: { fullName: true } } } },
-        activities: { orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { dueAt: "asc" }], select: activitySelect },
+        activities: {
+          where: { archivedAt: null },
+          orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { dueAt: "asc" }],
+          select: activitySelect,
+        },
         outreach: { select: { id: true, invitedAt: true } },
+        convertedBy: { select: { fullName: true } },
+        noteThread: {
+          orderBy: { createdAt: "desc" },
+          select: { id: true, body: true, createdAt: true, authorId: true, author: { select: { fullName: true } } },
+        },
       },
     }),
     formOptions(),
@@ -112,7 +124,17 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
   };
 
   const activities = opp.activities.map((a) => toActivityItem(a, user, now));
-  const openActivities = activities.filter((a) => !a.done).length;
+  const stats = await contactStats({ opportunityId: opp.id }, now);
+  const inStageSince = opp.stageChanges[0]?.changedAt ?? opp.createdAt;
+  const inStageDays = Math.max(0, -(daysUntil(inStageSince, now) ?? 0));
+  const notes = opp.noteThread.map((n) => ({
+    id: n.id,
+    body: n.body,
+    author: n.author?.fullName ?? "—",
+    at: formatDateTime(n.createdAt),
+    canEdit: n.authorId === user.id || salesWriter,
+  }));
+  const clientContacts = options.contacts.filter((c) => c.parent === opp.clientId);
 
   return (
     <>
@@ -207,6 +229,15 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           )}
         </div>
       </section>
+
+      <ContactStrip
+        stats={stats}
+        extra={
+          closed
+            ? { label: "Zamknięta", value: formatDate(opp.closedAt), hint: labelOf(STAGE_LABEL, opp.stage) }
+            : { label: "W etapie", value: `${inStageDays} dni`, hint: STAGE_LABEL[opp.stage as Stage] }
+        }
+      />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
@@ -332,23 +363,39 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           </Card>
 
           <Card
-            title="Aktywności"
-            description={openActivities ? `${openActivities} otwartych` : "Każda otwarta szansa potrzebuje następnego kroku z datą"}
+            title="Zadania, spotkania i telefony"
+            description={
+              stats.archived ? (
+                <Link href="/activities?sekcja=archiwum" className="hover:underline">
+                  {stats.archived} w archiwum
+                </Link>
+              ) : undefined
+            }
             action={
               canEdit && (
-                <FormDialog
-                  title="Nowa aktywność"
-                  trigger="+ Dodaj"
-                  triggerSize="sm"
-                  fields={activityFields(options, { fixed: { opportunityId: opp.id, clientId: opp.clientId }, salesWriter })}
-                  initial={{ opportunityId: opp.id, clientId: opp.clientId, kind: "FOLLOW_UP", ownerId: user.id, contactId: opp.contactId ?? "" }}
-                  url="/api/activities"
-                  successMessage="Dodano"
+                <QuickAdd
+                  options={options}
+                  salesWriter={salesWriter}
+                  fixed={{ opportunityId: opp.id, clientId: opp.clientId }}
+                  initial={{ opportunityId: opp.id, clientId: opp.clientId, ownerId: user.id, contactId: opp.contactId ?? "", date: dayKey(now) }}
                 />
               )
             }
           >
             <ActivityList items={activities} options={options} salesWriter={salesWriter} showContext={false} empty="Brak aktywności — zaplanuj następny krok." />
+          </Card>
+
+          <Card title="Notatki" description={notes.length ? `${notes.length}` : undefined}>
+            {canEdit && <NoteComposer target={{ opportunityId: opp.id }} placeholder="Notatka do szansy — ustalenia, ryzyka, co dalej…" />}
+            {notes.length > 0 ? (
+              <div className={`space-y-3 ${canEdit ? "mt-4 border-t border-line pt-4" : ""}`}>
+                {notes.map((n) => (
+                  <NoteEntry key={n.id} note={n} />
+                ))}
+              </div>
+            ) : (
+              !canEdit && <p className="text-[13px] text-muted">Brak notatek.</p>
+            )}
           </Card>
 
           <Card title="Historia etapów">
@@ -368,6 +415,57 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
         </div>
 
         <aside className="space-y-6">
+          {opp.stage === "UMOWA" && (
+            <Card title="Konwersja na klienta">
+              {opp.convertedAt ? (
+                <p className="flex items-start gap-2 text-[13px]">
+                  <span className="font-bold text-good" aria-hidden="true">
+                    ✓
+                  </span>
+                  <span>
+                    Klient od {formatDate(opp.convertedAt)}
+                    {opp.convertedBy ? ` · ${opp.convertedBy.fullName}` : ""}.{" "}
+                    <Link href={`/clients/${opp.client.id}`} className="link font-semibold">
+                      Karta klienta →
+                    </Link>
+                  </span>
+                </p>
+              ) : (
+                <>
+                  <p className="text-[13px] text-ink-soft">
+                    Wygrana: przekaż firmę opiekunowi. Status „Klient”, osoba główna i zadania startowe: spotkanie startowe
+                    {opp.hasAdvance ? ", faktura zaliczkowa" : ""}
+                    {opp.projectCardDone ? "" : ", Karta Projektu"} i harmonogram płatności do budżetu.
+                  </p>
+                  {canEdit && (
+                    <div className="mt-3">
+                      <FormDialog
+                        title="Konwersja na klienta"
+                        trigger="Konwertuj na klienta"
+                        fields={[
+                          { name: "ownerId", label: "Opiekun klienta", type: "select", options: options.users, required: true },
+                          { name: "contactId", label: "Osoba główna", type: "select", options: clientContacts, emptyLabel: "— bez zmian —" },
+                          { name: "startDate", label: "Start współpracy", type: "date", half: true },
+                          { name: "starterTasks", label: "Utwórz zadania startowe", type: "checkbox", half: true },
+                        ]}
+                        initial={{
+                          ownerId: opp.ownerId ?? user.id,
+                          contactId: opp.contactId ?? "",
+                          startDate: dayKey(now),
+                          starterTasks: true,
+                        }}
+                        url={`/api/opportunities/${opp.id}/convert`}
+                        redirectTo="/clients/{id}"
+                        submitLabel="Konwertuj"
+                        successMessage="Firma jest klientem"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
+
           <Card
             title="Karta go/no-go"
             description="Konkurs: w 3 dni od ogłoszenia · zapytanie: po rozmowie wstępnej"

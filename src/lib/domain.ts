@@ -542,16 +542,78 @@ export const LOSS_FACTOR_LABEL: Record<(typeof LOSS_FACTORS)[number], string> = 
 export const ACTIVITY_KINDS = ["SPOTKANIE", "ROZMOWA", "FOLLOW_UP", "ZADANIE"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
+/** ROZMOWA w bazie to telefon (albo rozmowa wideo) — kod zostaje, bo liczą go wskaźniki. */
 export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   SPOTKANIE: "Spotkanie",
-  ROZMOWA: "Rozmowa",
+  ROZMOWA: "Telefon",
   FOLLOW_UP: "Follow-up",
   ZADANIE: "Zadanie",
 };
 
-/** Spotkanie i rozmowa mają datę i przesuwają „ostatni kontakt" po odbyciu. */
+/** Spotkanie i telefon mają datę, kogoś po drugiej stronie i przesuwają „ostatni kontakt" po odbyciu. */
 export function isContactKind(kind: string): boolean {
   return kind === "SPOTKANIE" || kind === "ROZMOWA";
+}
+
+/** Sekcje listy aktywności. Zadania to też follow-upy (wskaźnik „follow-upy w terminie”). */
+export const ACTIVITY_SECTIONS = ["wszystkie", "zadania", "spotkania", "telefony", "cykliczne", "archiwum"] as const;
+export type ActivitySection = (typeof ACTIVITY_SECTIONS)[number];
+export const ACTIVITY_SECTION: Record<
+  ActivitySection,
+  { label: string; kinds: readonly ActivityKind[] | null; newLabel: string; newKind: ActivityKind }
+> = {
+  wszystkie: { label: "Wszystkie", kinds: null, newLabel: "+ Nowa aktywność", newKind: "FOLLOW_UP" },
+  zadania: { label: "Zadania", kinds: ["ZADANIE", "FOLLOW_UP"], newLabel: "+ Nowe zadanie", newKind: "ZADANIE" },
+  spotkania: { label: "Spotkania", kinds: ["SPOTKANIE"], newLabel: "+ Nowe spotkanie", newKind: "SPOTKANIE" },
+  telefony: { label: "Telefony", kinds: ["ROZMOWA"], newLabel: "+ Nowy telefon", newKind: "ROZMOWA" },
+  cykliczne: { label: "Cykliczne", kinds: null, newLabel: "+ Zadanie cykliczne", newKind: "ZADANIE" },
+  archiwum: { label: "Archiwum", kinds: null, newLabel: "+ Nowa aktywność", newKind: "FOLLOW_UP" },
+};
+
+// ── Powtarzanie ──────────────────────────────────────────────────────────────
+export const RECURRENCES = ["DZIENNIE", "TYGODNIOWO", "CO_2_TYGODNIE", "MIESIECZNIE", "KWARTALNIE"] as const;
+export type Recurrence = (typeof RECURRENCES)[number];
+export const RECURRENCE_LABEL: Record<Recurrence, string> = {
+  DZIENNIE: "Codziennie (dni robocze)",
+  TYGODNIOWO: "Co tydzień",
+  CO_2_TYGODNIE: "Co 2 tygodnie",
+  MIESIECZNIE: "Co miesiąc",
+  KWARTALNIE: "Co kwartał",
+};
+/** Krótko, do znacznika na liście: „↻ co tydzień”. */
+export const RECURRENCE_SHORT: Record<Recurrence, string> = {
+  DZIENNIE: "codziennie",
+  TYGODNIOWO: "co tydzień",
+  CO_2_TYGODNIE: "co 2 tyg.",
+  MIESIECZNIE: "co miesiąc",
+  KWARTALNIE: "co kwartał",
+};
+
+/**
+ * Następny dzień serii po dniu `key` ("YYYY-MM-DD"). Miesiąc i kwartał trzymają dzień
+ * miesiąca (31 → ostatni dzień krótszego miesiąca); codziennie pomija sobotę i niedzielę.
+ */
+export function nextRecurrenceDay(key: string, rule: Recurrence, anchorDay?: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const iso = (t: Date) => t.toISOString().slice(0, 10);
+  switch (rule) {
+    case "DZIENNIE": {
+      const t = new Date(Date.UTC(y, m - 1, d + 1));
+      while (t.getUTCDay() === 0 || t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() + 1);
+      return iso(t);
+    }
+    case "TYGODNIOWO":
+      return iso(new Date(Date.UTC(y, m - 1, d + 7)));
+    case "CO_2_TYGODNIE":
+      return iso(new Date(Date.UTC(y, m - 1, d + 14)));
+    case "MIESIECZNIE":
+    case "KWARTALNIE": {
+      const months = rule === "MIESIECZNIE" ? 1 : 3;
+      const day = anchorDay ?? d;
+      const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+      return iso(new Date(Date.UTC(y, m - 1 + months, Math.min(day, lastDay))));
+    }
+  }
 }
 
 // ── Rekomendacje ─────────────────────────────────────────────────────────────

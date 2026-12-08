@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NoteDialog, RowMenu } from "@/components/notes/Notes";
+import { FormDialogBody } from "@/components/ui/FormDialog";
 import { SegmentTag } from "@/components/ui/primitives";
 import { readError, toast } from "@/components/ui/Toaster";
+import { activityFields, type FormOptions } from "@/lib/forms";
+import { plural } from "@/lib/text";
 
 export type BoardCard = {
   id: string;
@@ -18,7 +22,21 @@ export type BoardCard = {
   gate: { total: number; decision: "GO" | "ZARZAD" | "NO_GO" | null } | null;
   nextStep: { label: string; due: string | null; overdue: boolean } | null;
   deadline: { label: string; days: number } | null;
+  clientId: string;
+  contactId: string | null;
+  canEdit: boolean;
+  /** Odbyte spotkania i telefony, otwarte zadania (z zaległymi), notatki */
+  counts: { meetings: number; calls: number; open: number; overdue: number; notes: number };
+  lastContactDays: number | null;
 };
+
+type QuickKind = "ZADANIE" | "SPOTKANIE" | "ROZMOWA" | "NOTATKA";
+const QUICK: { kind: QuickKind; label: string; title: string }[] = [
+  { kind: "ZADANIE", label: "Zadanie", title: "Nowe zadanie" },
+  { kind: "SPOTKANIE", label: "Spotkanie", title: "Nowe spotkanie" },
+  { kind: "ROZMOWA", label: "Telefon", title: "Nowy telefon" },
+  { kind: "NOTATKA", label: "Notatka", title: "Nowa notatka" },
+];
 
 export type BoardColumn = { stage: string; label: string; hint: string; probability: number };
 
@@ -49,15 +67,24 @@ export function PipelineBoard({
   columns,
   cards: initialCards,
   showValue,
+  options,
+  salesWriter,
+  userId,
+  today,
 }: {
   columns: BoardColumn[];
   cards: BoardCard[];
   showValue: boolean;
+  options: FormOptions;
+  salesWriter: boolean;
+  userId: string;
+  today: string;
 }) {
   const router = useRouter();
   const [cards, setCards] = useState(initialCards);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ card: BoardCard; kind: QuickKind } | null>(null);
 
   useEffect(() => setCards(initialCards), [initialCards]);
 
@@ -137,6 +164,15 @@ export function PipelineBoard({
                       <Link href={`/pipeline/${c.id}`} className="min-w-0 flex-1 text-[13px] font-semibold leading-snug hover:underline">
                         {c.title}
                       </Link>
+                      {c.canEdit && (
+                        <span className="-mr-1.5 -mt-1" draggable={false} onDragStart={(e) => e.preventDefault()}>
+                          <RowMenu
+                            label="Dodaj zadanie, spotkanie, telefon albo notatkę"
+                            trigger={<span className="text-[15px] leading-none">+</span>}
+                            items={QUICK.map((q) => ({ label: q.label, onClick: () => setAdding({ card: c, kind: q.kind }) }))}
+                          />
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1.5 truncate text-[12px] text-ink-soft">{c.clientName}</p>
                     <p className="text-[11.5px] text-muted">{c.sourceLabel}</p>
@@ -165,7 +201,28 @@ export function PipelineBoard({
                       </div>
                     )}
 
-                    <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-line pt-2">
+                    <p className="mt-2 flex flex-wrap gap-x-2 text-[11px] text-ink-soft" title="Odbyte spotkania i telefony, otwarte zadania, notatki">
+                      <span>
+                        {c.counts.meetings} {plural(c.counts.meetings, "spotkanie", "spotkania", "spotkań")}
+                      </span>
+                      <span>
+                        {c.counts.calls} {plural(c.counts.calls, "telefon", "telefony", "telefonów")}
+                      </span>
+                      <span className={c.counts.overdue ? "font-semibold text-crit" : ""}>
+                        {c.counts.overdue ? <span aria-hidden="true">✕ </span> : null}
+                        {c.counts.open} {plural(c.counts.open, "otwarte", "otwarte", "otwartych")}
+                      </span>
+                      {c.counts.notes > 0 && (
+                        <span>
+                          {c.counts.notes} {plural(c.counts.notes, "notatka", "notatki", "notatek")}
+                        </span>
+                      )}
+                      {c.lastContactDays !== null && (
+                        <span className="text-muted">kontakt {c.lastContactDays === 0 ? "dziś" : `${c.lastContactDays} d temu`}</span>
+                      )}
+                    </p>
+
+                    <div className="mt-2 flex items-end justify-between gap-2 border-t border-line pt-2">
                       <span className="min-w-0 text-[11.5px] leading-snug">
                         {c.nextStep ? (
                           <span className={c.nextStep.overdue ? "font-semibold text-crit" : "text-ink-soft"}>
@@ -198,6 +255,28 @@ export function PipelineBoard({
           );
         })}
       </div>
+      {adding &&
+        (adding.kind === "NOTATKA" ? (
+          <NoteDialog target={{ opportunityId: adding.card.id }} onClose={() => setAdding(null)} />
+        ) : (
+          <FormDialogBody
+            title={`${QUICK.find((q) => q.kind === adding.kind)?.title} · ${adding.card.title}`}
+            fields={activityFields(options, { fixed: { opportunityId: adding.card.id, clientId: adding.card.clientId }, salesWriter })}
+            initial={{
+              kind: adding.kind,
+              opportunityId: adding.card.id,
+              clientId: adding.card.clientId,
+              contactId: adding.card.contactId ?? "",
+              ownerId: userId,
+              date: today,
+            }}
+            url="/api/activities"
+            method="POST"
+            submitLabel="Zapisz"
+            successMessage="Dodano"
+            onClose={() => setAdding(null)}
+          />
+        ))}
     </div>
   );
 }

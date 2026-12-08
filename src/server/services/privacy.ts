@@ -99,6 +99,8 @@ export async function anonymizeContact(contactId: string, actorId: string) {
         data: { title: `${labelOf(ACTIVITY_KIND_LABEL, a.kind)} — osoba usunięta (RODO)`, description: null, outcome: null },
       }),
     ),
+    // Notatki do spotkań i telefonów z tą osobą mogą opisywać ją samą.
+    prisma.note.deleteMany({ where: { activityId: { in: activities.map((a) => a.id) } } }),
     prisma.outreachSequence.updateMany({ where: { contactId }, data: { notes: null } }),
     // Opis źródła szansy z outreachu zawiera imię i nazwisko („Sekwencja LinkedIn: …”).
     prisma.opportunity.updateMany({
@@ -146,6 +148,7 @@ export async function anonymizePartner(partnerId: string, actorId: string) {
         data: { title: `${labelOf(ACTIVITY_KIND_LABEL, a.kind)} — osoba usunięta (RODO)`, description: null, outcome: null },
       }),
     ),
+    prisma.note.deleteMany({ where: { activityId: { in: activities.map((a) => a.id) } } }),
     // Nazwa polecającego w opisie źródła szansy też jest daną osobową.
     prisma.opportunity.updateMany({ where: { referralPartnerId: partnerId }, data: { sourceDetail: null } }),
     prisma.referralPartner.update({
@@ -222,7 +225,17 @@ export async function exportContact(contactId: string, actorId: string) {
     where: { id: contactId },
     include: {
       client: { select: { name: true } },
-      activities: { select: { kind: true, title: true, description: true, dueAt: true, completedAt: true, outcome: true } },
+      activities: {
+        select: {
+          kind: true,
+          title: true,
+          description: true,
+          dueAt: true,
+          completedAt: true,
+          outcome: true,
+          notes: { select: { body: true, createdAt: true } },
+        },
+      },
       outreach: true,
       opportunities: { select: { title: true, stage: true, leadDate: true, closedAt: true } },
       privacyRequests: { select: { kind: true, receivedAt: true, status: true, resolvedAt: true } },
@@ -262,6 +275,7 @@ export async function exportContact(contactId: string, actorId: string) {
       termin: iso(a.dueAt),
       wykonano: iso(a.completedAt),
       wynik: a.outcome,
+      notatki: a.notes.map((n) => ({ tresc: n.body, dodano: iso(n.createdAt) })),
     })),
     sekwencje_linkedin: c.outreach.map((o) => ({
       zaproszenie: iso(o.invitedAt),
@@ -287,7 +301,9 @@ export async function exportPartner(partnerId: string, actorId: string) {
   const p = await prisma.referralPartner.findUnique({
     where: { id: partnerId },
     include: {
-      activities: { select: { kind: true, title: true, description: true, dueAt: true, completedAt: true } },
+      activities: {
+        select: { kind: true, title: true, description: true, dueAt: true, completedAt: true, notes: { select: { body: true, createdAt: true } } },
+      },
       referrals: { select: { title: true, leadDate: true } },
     },
   });
@@ -317,6 +333,7 @@ export async function exportPartner(partnerId: string, actorId: string) {
       opis: a.description,
       termin: iso(a.dueAt),
       wykonano: iso(a.completedAt),
+      notatki: a.notes.map((n) => ({ tresc: n.body, dodano: iso(n.createdAt) })),
     })),
     polecenia: p.referrals.map((r) => ({ szansa: r.title, data: iso(r.leadDate) })),
   };

@@ -17,9 +17,11 @@ import { canEditOpportunity } from "@/server/access";
 import { audit } from "@/server/services/audit";
 import { promoteClientStatus } from "@/server/services/contact";
 import type { CurrentUser } from "@/server/session";
+import { dateOnlyUtc, dayKey } from "@/lib/format";
 import type {
   boardDecisionSchema,
   closeSchema,
+  convertSchema,
   gateSchema,
   opportunityCreateSchema,
   opportunityPatchSchema,
@@ -236,4 +238,67 @@ export async function decideBoard(user: CurrentUser, id: string, input: z.output
     },
   });
   await audit(user.id, "BOARD_DECISION", "opportunity", id, { decision: input.decision });
+}
+
+/** Dzień roboczy `n` dni po `key` (sobota i niedziela przechodzą na poniedziałek). */
+function workdayAfter(key: string, n: number): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  while (t.getUTCDay() === 0 || t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() + 1);
+  return dateOnlyUtc(t.toISOString().slice(0, 10));
+}
+
+/**
+ * Konwersja wygranej szansy na klienta: firma dostaje status „Klient”, opiekuna i osobę główną,
+ * a opiekun — zadania startowe (spotkanie startowe, faktura zaliczkowa, Karta Projektu,
+ * harmonogram płatności do budżetu). Jednorazowa: drugi raz zwraca 409.
+ */
+export async function convertOpportunity(user: CurrentUser, id: string, input: z.output<typeof convertSchema>) {
+  const opp = await loadForWrite(user, id);
+  if (opp.stage !== "UMOWA") throw new ApiError(409, "Na klienta konwertuje się wygraną szansę (etap „Umowa”)");
+  if (opp.convertedAt) throw new ApiError(409, "Ta szansa jest już skonwertowana na klienta");
+
+  const ownerId = input.ownerId || opp.ownerId || user.id;
+  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
+  if (!owner?.isActive) throw new ApiError(422, "Opiekun klienta musi mieć aktywne konto");
+  const contactId = input.contactId ?? opp.contactId;
+  if (contactId) {
+    const contact = await prisma.contact.findUnique({ where: { id: contactId }, select: { clientId: true, isActive: true } });
+    if (!contact || contact.clientId !== opp.clientId) throw new ApiError(422, "Osoba główna musi należeć do tego klienta");
+  }
+
+  const start = input.startDate || dayKey(new Date());
+  const task = (title: string, days: number) => ({
+    kind: "ZADANIE",
+    title,
+    clientId: opp.clientId,
+    contactId: contactId ?? null,
+    opportunityId: opp.id,
+    ownerId,
+    createdById: user.id,
+    dueAt: workdayAfter(start, days),
+  });
+  const tasks =
+    input.starterTasks === false
+      ? []
+      : [
+          task("Umówić spotkanie startowe z inwestorem", 2),
+          ...(opp.hasAdvance ? [task("Wystawić fakturę zaliczkową", 3)] : []),
+          ...(opp.projectCardDone ? [] : [task("Uzupełnić Kartę Projektu", 5)]),
+          task("Przekazać zarządowi umowę i harmonogram płatności do budżetu", 5),
+        ];
+
+  await prisma.$transaction([
+    prisma.client.update({ where: { id: opp.clientId }, data: { status: "KLIENT", ownerId } }),
+    ...(contactId
+      ? [
+          prisma.contact.updateMany({ where: { clientId: opp.clientId, id: { not: contactId } }, data: { isPrimary: false } }),
+          prisma.contact.update({ where: { id: contactId }, data: { isPrimary: true } }),
+        ]
+      : []),
+    prisma.opportunity.update({ where: { id }, data: { convertedAt: new Date(), convertedById: user.id } }),
+    ...tasks.map((data) => prisma.activity.create({ data })),
+  ]);
+  await audit(user.id, "CONVERT", "opportunity", id, { clientId: opp.clientId, tasks: tasks.length });
+  return { clientId: opp.clientId, tasks: tasks.length };
 }

@@ -10,10 +10,10 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | Moduł | Co robi | Skąd w prezentacji |
 | --- | --- | --- |
 | **Pulpit** | Tygodniowy rytm sprzedaży (kafelki z oceną tempa), lejek 48 → 20 → 6, pipeline obu ścieżek, źródła leadów, lista „Wymaga uwagi”, czas wspólnika | slajdy 9, 11, 12 |
-| **Pipeline** | Tablica etapów (przeciąganie kart) dla ścieżki **relacyjnej** (lead → rozmowa → karta go/no-go → analiza chłonności → oferta) i **formalnej** (monitoring → analiza warunków → karta → oferta/praca konkursowa → wynik) | slajd 10 |
-| **Karta szansy** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku) | slajdy 5, 10 |
+| **Pipeline** | Karty leadów z licznikami spotkań, telefonów i zadań, następnym krokiem i szybkim „+” (zadanie, spotkanie, telefon, notatka). Tablica etapów (przeciąganie kart) dla ścieżki **relacyjnej** (lead → rozmowa → karta go/no-go → analiza chłonności → oferta) i **formalnej** (monitoring → analiza warunków → karta → oferta/praca konkursowa → wynik) | slajd 10 |
+| **Karta szansy** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku), notatki, **konwersja wygranej szansy na klienta** | slajdy 5, 10 |
 | **Klienci** | Segmenty A–D, lista docelowa outreachu, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą, odbiory | slajdy 2, 3, 6 |
-| **Aktywności** | Spotkania, rozmowy, follow-upy, zadania; odhaczenie przesuwa „ostatni kontakt” | slajdy 6, 11 |
+| **Aktywności** | Sekcje: zadania, spotkania (od–do, także kilkudniowe), telefony, zadania cykliczne, archiwum; notatki do każdej pozycji; odhaczenie przesuwa „ostatni kontakt” | slajdy 6, 11 |
 | **Źródła leadów** | Macierz siły źródeł × segment z kropkami (ocena) obok liczb (dane) + przestrzeń robocza dla każdego z 5 nowych źródeł | slajd 4 |
 | ↳ Rekomendacje | 20 partnerów z kontaktem co kwartał, prośba o referencję przy każdym odbiorze, polecenia | slajd 5 |
 | ↳ LinkedIn outreach | Lista docelowa 30 + 15, sekwencja D0 → 3–5 → 10 → 20 z terminami, spotkanie zakłada szansę, brak odpowiedzi → kandydat newslettera | slajd 6 |
@@ -98,6 +98,22 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
 - **Sprzeciw blokuje kontakt.** Osoby ze sprzeciwem nie da się dodać do outreachu ani newslettera, a jej adres trafia
   na listę wykluczeń (jako skrót, nie jawnie) — nie da się jej dodać ponownie.
 - **„Usuń dane” to anonimizacja.** Dane osoby znikają nieodwracalnie, statystyki sprzedaży zostają.
+
+## Zadania, spotkania i telefony
+
+**Aktywności** mają sekcje: Wszystkie, Zadania, Spotkania, Telefony, Cykliczne i Archiwum. Każdą pozycję można dodać,
+poprawić, odhaczyć, zarchiwizować i usunąć; pod każdą można dopisać notatki. Te same pozycje widać na karcie leada
+i klienta, razem z paskiem wskaźników (spotkania, telefony, otwarte zadania, ostatni kontakt, następny krok).
+
+- **Spotkanie ma termin od–do.** Z godziną trzeba podać godzinę końca; spotkanie może trwać kilka dni.
+- **Spotkanie i telefon zawsze przy kliencie** (albo partnerze lub wydarzeniu) — inaczej nie liczyłyby się do wskaźników.
+- **Zadanie cykliczne** (codziennie w dni robocze, co tydzień, co 2 tygodnie, co miesiąc, co kwartał): po odhaczeniu
+  CRM zakłada następne wystąpienie z kolejnym terminem, do daty „Powtarzaj do”.
+- **Archiwum nie kasuje historii.** Zarchiwizowana pozycja znika z list i przypomnień, ale odbyte spotkania i telefony
+  dalej liczą się do KPI. Można ją przywrócić. Archiwizacja zadania cyklicznego kończy serię.
+- **Konwersja na klienta.** Na karcie szansy z umową: **Konwertuj na klienta** ustawia status „Klient”, opiekuna
+  i osobę główną oraz zakłada zadania startowe (spotkanie startowe, faktura zaliczkowa, Karta Projektu, umowa
+  i harmonogram płatności dla zarządu).
 
 ## Dane klienta z KRS po NIP
 
@@ -343,7 +359,9 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 
 - `src/lib/domain.ts` — słowniki: segmenty, źródła i ich siła, etapy obu ścieżek, kryteria karty, budżet czasu
 - `src/lib/kpi.ts` — katalog wskaźników, cele, zasady oceny; `src/server/services/metrics.ts` — liczenie z danych
-- `src/server/services/pipeline.ts` — reguły procesu (bramka, zamknięcie, decyzja zarządu)
+- `src/server/services/pipeline.ts` — reguły procesu (bramka, zamknięcie, decyzja zarządu, konwersja na klienta)
+- `src/server/services/activities.ts` — zadania, spotkania, telefony (termin od–do, powtarzanie, archiwum);
+  `notes.ts` — notatki; `src/server/activityStats.ts` — pasek wskaźników kontaktu na karcie leada i klienta
 - `src/server/services/attention.ts` — lista „Wymaga uwagi”
 - `src/lib/rbac.ts`, `src/server/access.ts`, `src/lib/redact.ts` — trzy warstwy uprawnień (moduł, rekord, pola)
 - `prisma/schema.prisma`, `prisma/migrations/0_init/migration.sql` — model danych i ograniczenia CHECK
