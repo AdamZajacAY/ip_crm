@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { href: "/pipeline", label: "Pipeline", module: "pipeline" },
   { href: "/leads", label: "Leady", module: "clients" },
   { href: "/clients", label: "Klienci", module: "clients" },
+  { href: "/contacts", label: "Osoby", module: "clients" },
   { href: "/activities", label: "Aktywności", module: "activities" },
   {
     href: "/sources",

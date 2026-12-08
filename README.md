@@ -14,6 +14,7 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | **Karta leada** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku), notatki, **konwersja wygranego leada na klienta** | slajdy 5, 10 |
 | **Leady** | Firmy w pozyskaniu: lista docelowa outreachu, pierwszy kontakt, rozmowy; przy każdej etap jej leada w pipeline. Segmenty A–D, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą | slajdy 2, 3, 6 |
 | **Klienci** | Tylko firmy z umową — po konwersji wygranego leada albo wpisane jako dotychczasowi klienci; umowy, nowe leady, odbiory i referencje | slajdy 2, 5 |
+| **Osoby** | Baza osób kontaktowych: każda osoba należy do firmy (leada albo klienta) i może być powiązana z wieloma leadami; karta osoby z jej leadami, kontaktami i danymi RODO | slajdy 3, 6 |
 | **Aktywności** | Sekcje: zadania, spotkania (od–do, także kilkudniowe), telefony, zadania cykliczne, archiwum; notatki do każdej pozycji; odhaczenie przesuwa „ostatni kontakt” | slajdy 6, 11 |
 | **Źródła leadów** | Macierz siły źródeł × segment z kropkami (ocena) obok liczb (dane) + przestrzeń robocza dla każdego z 5 nowych źródeł | slajd 4 |
 | ↳ Rekomendacje | 20 partnerów z kontaktem co kwartał, prośba o referencję przy każdym odbiorze, polecenia | slajd 5 |
@@ -125,12 +126,15 @@ Każda karta w Pipeline to lead; wygrany lead konwertuje się na klienta.
 - **Leady** to firmy w pozyskaniu (na liście docelowej, po pierwszym kontakcie, w rozmowach). **Klienci** to tylko
   firmy z umową. Karta firmy otwiera się w sekcji zgodnej ze statusem; stary link sam przekierowuje.
 - **+ Nowy lead** (Pipeline, Leady, karta firmy) ma 3 pola: **Firma**, **Czego dotyczy** (puste = nazwa firmy)
-  i **Źródło** (przy rekomendacji — kto polecił, przy konferencji — wydarzenie). Na ścieżce formalnej: zamawiający,
-  postępowanie, termin złożenia i link do ogłoszenia. Firmę się wpisuje — z podpowiedziami; nazwa istniejącej firmy
-  (bez względu na wielkość liter i polskie znaki) trafia do niej, nowa zakłada firmę jako lead („Pierwszy kontakt”),
-  z typem i segmentem odczytanym z nazwy, gdy się da (TBS, SIM, gmina, szkoła…). Nie ma wyboru ani sprawdzania klienta.
-- Resztę (osoba kontaktowa, prowadzący, szef zespołu, inwestycja, honorarium, warunki konkursu) uzupełnia **Edytuj**
-  na karcie leada; karta pokazuje tylko wypełnione pola.
+  i **Źródło** (przy rekomendacji — kto polecił, przy konferencji — wydarzenie), a nad firmą opcjonalny **NIP**
+  z przyciskiem **Pobierz z KRS** (nazwa trafia do pola „Firma”, adres, miasto, województwo, strona i typ — do nowej
+  firmy). Na ścieżce formalnej: zamawiający, postępowanie, termin złożenia i link do ogłoszenia. Firmę się wpisuje —
+  z podpowiedziami; CRM szuka jej najpierw po NIP-ie, potem po nazwie (bez względu na wielkość liter i polskie znaki).
+  Istniejąca firma dostaje z rejestru tylko brakujące dane (nic nie jest nadpisywane); nowa nazwa zakłada firmę jako
+  lead („Pierwszy kontakt”), z typem i segmentem z KRS albo odczytanym z nazwy (TBS, SIM, gmina, szkoła…).
+  Nie ma wyboru ani sprawdzania klienta.
+- Resztę (prowadzący, szef zespołu, inwestycja, honorarium, warunki konkursu) uzupełnia **Edytuj** na karcie leada;
+  karta pokazuje tylko wypełnione pola. Osoby leada są w osobnej sekcji **Osoby** (niżej).
 - Zadanie, spotkanie i telefon dodane z karty leada albo z „+” na tablicy mają krótki formularz: tytuł, termin
   (spotkanie: od–do i miejsce), osoba. Pełny formularz jest w **Aktywnościach** i przy edycji.
 - Firmę bez leada (np. na listę docelową outreachu) dodaje **+ Firma** w LinkedIn outreach → Lista docelowa
@@ -138,6 +142,22 @@ Każda karta w Pipeline to lead; wygrany lead konwertuje się na klienta.
 - **Umowa nie robi klienta automatycznie.** Zamknięcie leada jako „Umowa” zostawia firmę w leadach do kroku
   **Konwertuj na klienta**. Do tego czasu przypomina o nim pulpit („Wymaga uwagi”), lista leadów i Pipeline.
 - Nieaktywna firma z umową to **były klient** (filtr w Klientach), bez umowy — **porzucony lead** (filtr w Leadach).
+
+## Osoby kontaktowe
+
+**Osoby** w menu to jedna baza wszystkich osób kontaktowych. Osoba zawsze należy do jednej firmy (leada albo klienta)
+i może być powiązana z dowolną liczbą leadów — także z leadem innej firmy (np. doradca albo kierownik projektu
+po stronie inwestora).
+
+- **+ Osoba** (Osoby): imię i nazwisko, **Firma** (wpisana z podpowiedziami — jak przy leadzie; nowa nazwa zakłada
+  firmę jako lead „Cel”), stanowisko, rola w decyzji, kontakt, opcjonalnie lead, skąd mamy dane i data klauzuli.
+- **Karta leada → Osoby**: **Powiąż osobę** (istniejąca osoba — najpierw z firmy leada), **+ Nowa osoba** (od razu
+  w firmie leada i powiązana z leadem), **Ustaw jako główną**, **Odłącz** (osoba zostaje w bazie).
+- **Osoba główna** leada jest jedna i zawsze z firmy leada. Pierwsza osoba z firmy leada zostaje główną sama.
+- **Karta osoby** (klik w nazwisko na liście, karcie firmy albo leada): jej leady z **Powiąż z leadem**, zadania,
+  spotkania i telefony z nią, dane kontaktowe i RODO, a w **Edytuj** — zmiana firmy (np. osoba zmieniła pracę;
+  przestaje wtedy być osobą główną leadów poprzedniej firmy, ale powiązania z nimi zostają).
+- **Eksport** danych osoby (RODO) zawiera listę jej leadów.
 
 ## Dane klienta z KRS po NIP
 
@@ -386,6 +406,8 @@ okresów przechowywania; automatyczne usuwanie prób logowania po 30 dniach i dz
 - `src/server/services/pipeline.ts` — reguły procesu (bramka, zamknięcie, decyzja zarządu, konwersja na klienta)
 - `src/components/clients/OrganizationList.tsx`, `OrganizationView.tsx` — listy Leady / Klienci i wspólna karta firmy
   (`orgArea` w `src/lib/domain.ts` decyduje, czy firma jest leadem, czy klientem)
+- `src/server/services/company.ts` — dopasowanie wpisanej firmy (po NIP-ie, potem po nazwie) albo założenie nowej;
+  `leadPeople.ts` — osoby leada (powiązanie, osoba główna, odłączenie); `src/app/(app)/contacts/` — lista i karta osoby
 - `src/server/services/activities.ts` — zadania, spotkania, telefony (termin od–do, powtarzanie, archiwum);
   `notes.ts` — notatki; `src/server/activityStats.ts` — pasek wskaźników kontaktu na karcie leada i klienta
 - `src/server/services/attention.ts` — lista „Wymaga uwagi”

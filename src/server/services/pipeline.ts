@@ -2,7 +2,6 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
   GATE_DECISION_LABEL,
-  ORG_TYPE_SEGMENT,
   gateBand,
   gateDecision,
   gateTotal,
@@ -19,8 +18,8 @@ import { audit } from "@/server/services/audit";
 import { promoteClientStatus } from "@/server/services/contact";
 import type { CurrentUser } from "@/server/session";
 import { dateOnlyUtc, dayKey } from "@/lib/format";
-import { normalizeText } from "@/lib/text";
-import { orgTypeFromName } from "@/server/registry/nip";
+import { resolveCompany, type ResolvedCompany } from "@/server/services/company";
+import { ensureLeadLink } from "@/server/services/leadPeople";
 import type {
   boardDecisionSchema,
   closeSchema,
@@ -68,61 +67,56 @@ async function assertRefs(clientId: string, refs: { contactId?: string | null })
 
 /**
  * Nowy lead. W pipeline pracujemy na leadach, więc firmy nie trzeba wcześniej zakładać ani wybierać
- * z listy klientów: wpisana nazwa trafia do firmy o tej samej nazwie (bez względu na wielkość liter
- * i polskie znaki), a nowa nazwa zakłada firmę jako lead („Pierwszy kontakt”). Klientem firma zostaje
+ * z listy klientów: wpisana nazwa (albo NIP z danymi z KRS) trafia do istniejącej firmy — po NIP-ie,
+ * potem po nazwie — a nowa zakłada firmę jako lead („Pierwszy kontakt”). Klientem firma zostaje
  * dopiero po konwersji wygranego leada.
  */
 export async function createOpportunity(user: CurrentUser, input: CreateInput) {
-  const { clientId: pickedId, company, title, source, ...rest } = input;
+  const { clientId: pickedId, company, title, source, nip, address, city, region, website, orgType, segment, ...rest } = input;
   const leadSource = source ?? (input.path === "FORMALNA" ? "KONKURSY_PRZETARGI" : null);
   if (!leadSource) throw new ApiError(422, "Wybierz źródło leada — liczą go wskaźniki źródeł");
   const ownerId = rest.ownerId === undefined ? user.id : rest.ownerId;
 
-  let existing: { id: string; name: string; status: string } | null = null;
-  const typed = company?.replace(/\s+/g, " ").trim() ?? "";
+  let picked: ResolvedCompany | null = null;
   if (pickedId) {
-    existing = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true, name: true, status: true } });
-    if (!existing) throw new ApiError(422, "Nie znaleziono firmy");
-  } else {
-    if (!typed) throw new ApiError(422, "Wpisz nazwę firmy");
-    const key = normalizeText(typed);
-    const all = await prisma.client.findMany({ select: { id: true, name: true, status: true } });
-    existing = all.find((c) => normalizeText(c.name) === key) ?? null;
+    const found = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true, name: true, status: true } });
+    if (!found) throw new ApiError(422, "Nie znaleziono firmy");
+    picked = { ...found, created: false };
+  } else if (!company?.trim()) {
+    throw new ApiError(422, "Wpisz nazwę firmy");
   }
-  if (existing) await assertRefs(existing.id, rest);
-  else if (rest.contactId) throw new ApiError(422, "Osobę kontaktową dodasz na karcie nowej firmy");
 
   const data = stripFinancials(user, rest);
   const firstStage = stagesForPath(input.path)[0];
-  const companyName = existing?.name ?? typed;
 
-  const opp = await prisma.$transaction(async (tx) => {
-    let clientId = existing?.id;
-    if (!clientId) {
-      const orgType = orgTypeFromName(typed) ?? "INNY";
-      const created = await tx.client.create({
-        data: { name: typed, orgType, segment: ORG_TYPE_SEGMENT[orgType], status: "KONTAKT", ownerId },
-      });
-      clientId = created.id;
-    } else if (existing?.status === "NIEAKTYWNY") {
-      // Porzucony lead wraca do pozyskania.
-      await tx.client.update({ where: { id: clientId }, data: { status: "KONTAKT" } });
-    }
-    return tx.opportunity.create({
+  const { opp, firm } = await prisma.$transaction(async (tx) => {
+    const firm =
+      picked ??
+      (await resolveCompany(
+        tx,
+        { name: company ?? "", nip, address, city, region, website, orgType, segment },
+        { status: "KONTAKT", ownerId },
+      ));
+    await assertRefs(firm.id, rest);
+    // Porzucony lead wraca do pozyskania.
+    if (firm.status === "NIEAKTYWNY") await tx.client.update({ where: { id: firm.id }, data: { status: "KONTAKT" } });
+    const opp = await tx.opportunity.create({
       data: {
         ...data,
-        title: title?.trim() || companyName,
+        title: title?.trim() || firm.name,
         source: leadSource,
-        clientId,
+        clientId: firm.id,
         leadDate: data.leadDate ?? undefined,
         ownerId,
         stage: firstStage,
         stageChanges: { create: { toStage: firstStage, changedById: user.id } },
+        ...(data.contactId ? { people: { create: { contactId: data.contactId } } } : {}),
       },
     });
+    return { opp, firm };
   });
-  if (existing) await promoteClientStatus(opp.clientId, "KONTAKT");
-  else await audit(user.id, "CREATE", "client", opp.clientId, { via: "lead" });
+  if (firm.created) await audit(user.id, "CREATE", "client", firm.id, { via: "lead" });
+  else await promoteClientStatus(firm.id, "KONTAKT");
   await audit(user.id, "CREATE", "opportunity", opp.id, { title: opp.title, path: opp.path, source: opp.source });
   return opp;
 }
@@ -132,6 +126,7 @@ export async function updateOpportunity(user: CurrentUser, id: string, input: Pa
   const { referralThanked, referralFeedback, ...rest } = stripFinancials(user, input);
   if (rest.contactId) await assertRefs(opp.clientId, rest);
 
+  if (rest.contactId) await ensureLeadLink(prisma, id, rest.contactId);
   const updated = await prisma.opportunity.update({
     where: { id },
     data: {
@@ -337,7 +332,14 @@ export async function convertOpportunity(user: CurrentUser, id: string, input: z
           prisma.contact.update({ where: { id: contactId }, data: { isPrimary: true } }),
         ]
       : []),
-    prisma.opportunity.update({ where: { id }, data: { convertedAt: new Date(), convertedById: user.id } }),
+    prisma.opportunity.update({
+      where: { id },
+      data: {
+        convertedAt: new Date(),
+        convertedById: user.id,
+        ...(contactId ? { contactId, people: { connectOrCreate: { where: { opportunityId_contactId: { opportunityId: id, contactId } }, create: { contactId } } } } : {}),
+      },
+    }),
     ...tasks.map((data) => prisma.activity.create({ data })),
   ]);
   await audit(user.id, "CONVERT", "opportunity", id, { clientId: opp.clientId, tasks: tasks.length });

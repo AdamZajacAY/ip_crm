@@ -24,8 +24,9 @@ export type FieldSpec =
       /**
        * Przycisk obok pola: GET `url` + wartość pola. Odpowiedź `{ fields, title?, note? }` —
        * podgląd znalezionych wartości, które użytkownik wstawia do formularza jednym kliknięciem.
+       * `map` przenosi pole odpowiedzi na inne pole formularza (np. `name` → `company`).
        */
-      lookup?: { url: string; label: string };
+      lookup?: Lookup;
       /** Pole widać tylko, gdy wskazane pole jest puste (np. „nowa firma”, gdy nie wybrano z listy) */
       onlyIfEmpty?: string;
       /** Pole widać tylko przy wskazanej wartości innego pola (np. „Kto polecił” przy źródle „Rekomendacje”) */
@@ -51,6 +52,8 @@ export type FieldSpec =
   | { name: string; label: string; type: "checkboxes"; options: Option[]; hint?: string }
   | { name: string; type: "hidden" }
   | { type: "section"; label: string; name?: undefined };
+
+export type Lookup = { url: string; label: string; map?: Record<string, string> };
 
 export type FormValues = Record<string, string | boolean | string[] | number | null | undefined>;
 
@@ -158,7 +161,14 @@ function initialState(fields: FieldSpec[], initial: FormValues): FormValues {
 }
 
 /** Nazwy pól ukrytych w krótkich formularzach — do podglądu danych z rejestru (KRS). */
-const HIDDEN_LABEL: Record<string, string> = { address: "Adres", city: "Miasto", region: "Region", website: "Strona www", segment: "Segment" };
+const HIDDEN_LABEL: Record<string, string> = {
+  address: "Adres",
+  city: "Miasto",
+  region: "Region",
+  website: "Strona www",
+  segment: "Segment",
+  orgType: "Typ organizacji",
+};
 
 function isConditionallyHidden(f: FieldSpec, values: FormValues): boolean {
   if ("onlyIfEmpty" in f && f.onlyIfEmpty && values[f.onlyIfEmpty]) return true;
@@ -230,11 +240,18 @@ export function FormDialogBody({
   const set = (name: string, value: FormValues[string]) => setValues((prev) => ({ ...prev, [name]: value }));
 
   // Wyszukiwanie (np. NIP → KRS): wynik czeka na podgląd, do formularza trafia dopiero po „Wstaw”.
-  const [found, setFound] = useState<{ field: string; fields: Record<string, string>; title?: string; note?: string } | null>(null);
+  const [found, setFound] = useState<{
+    field: string;
+    fields: Record<string, string>;
+    /** Czytelne nazwy wartości z kodów (np. typ organizacji) — do podglądu */
+    labels: Record<string, string>;
+    title?: string;
+    note?: string;
+  } | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const fieldNames = useMemo(() => new Set(fields.map((f) => f.name).filter(Boolean) as string[]), [fields]);
 
-  async function runLookup(name: string, lookup: { url: string; label: string }) {
+  async function runLookup(name: string, lookup: Lookup) {
     const value = String(values[name] ?? "").trim();
     if (!value) {
       setError("Najpierw wpisz wartość, którą mam wyszukać.");
@@ -250,8 +267,14 @@ export function FormDialogBody({
         return;
       }
       const data = await res.json();
-      const usable = Object.fromEntries(Object.entries((data.fields ?? {}) as Record<string, string>).filter(([k]) => fieldNames.has(k)));
-      setFound({ field: name, fields: usable, title: data.title, note: data.note });
+      const rename = (k: string) => lookup.map?.[k] ?? k;
+      const pick = (obj: unknown) =>
+        Object.fromEntries(
+          Object.entries((obj ?? {}) as Record<string, string>)
+            .map(([k, v]) => [rename(k), v] as const)
+            .filter(([k]) => fieldNames.has(k)),
+        );
+      setFound({ field: name, fields: pick(data.fields), labels: pick(data.labels), title: data.title, note: data.note });
     } finally {
       setSearching(null);
     }
@@ -460,7 +483,7 @@ export function FormDialogBody({
                         <div key={k} className="contents">
                           <dt className="text-muted">{labelFor(k)}</dt>
                           <dd>
-                            {display(k, v)}
+                            {found.labels[k] ?? display(k, v)}
                             {current && current !== v && <span className="ml-1.5 text-muted">(zastąpi: {display(k, current)})</span>}
                           </dd>
                         </div>

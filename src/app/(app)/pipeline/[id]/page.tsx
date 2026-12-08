@@ -11,6 +11,7 @@ import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primi
 import {
   ANNOUNCEMENT_SOURCE_LABEL,
   CLIENT_STATUS_LABEL,
+  DECISION_ROLE_LABEL,
   LEAD_SOURCE_LABEL,
   LOSS_FACTOR_LABEL,
   PATH_LABEL,
@@ -30,7 +31,7 @@ import {
   type Stage,
 } from "@/lib/domain";
 import { dayKey, daysUntil, formatDate, formatDateTime, formatMoney, formatNumber, toDateInput } from "@/lib/format";
-import { opportunityFields } from "@/lib/forms";
+import { opportunityFields, personCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canDecideBoard, canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { canEditOpportunity } from "@/server/access";
@@ -57,7 +58,25 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
       where: { id },
       include: {
         client: { select: { id: true, name: true, segment: true, status: true } },
-        contact: { select: { fullName: true, position: true, email: true, phone: true } },
+        people: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            contact: {
+              select: {
+                id: true,
+                fullName: true,
+                position: true,
+                decisionRole: true,
+                email: true,
+                phone: true,
+                isActive: true,
+                anonymizedAt: true,
+                clientId: true,
+                client: { select: { name: true } },
+              },
+            },
+          },
+        },
         owner: { select: { fullName: true } },
         teamLead: { select: { fullName: true } },
         referralPartner: { select: { fullName: true, company: true } },
@@ -82,6 +101,20 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     formOptions(),
   ]);
   if (!opp) notFound();
+  // Do powiązania: aktywne osoby — najpierw z firmy leada, potem z innych firm (np. doradca inwestora).
+  const linkedIds = new Set(opp.people.map((p) => p.contact.id));
+  const linkable = (
+    await prisma.contact.findMany({
+      where: { isActive: true, anonymizedAt: null, id: { notIn: [...linkedIds] } },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, clientId: true, client: { select: { name: true } } },
+    })
+  )
+    .sort((a, b) => Number(b.clientId === opp.clientId) - Number(a.clientId === opp.clientId))
+    .map((c) => ({ value: c.id, label: `${c.fullName} · ${c.client.name}` }));
+  const people = opp.people
+    .map((p) => p.contact)
+    .sort((a, b) => Number(b.id === opp.contactId) - Number(a.id === opp.contactId));
 
   const path = opp.path as SalesPath;
   const financial = canSeeFinancials(user.role);
@@ -97,9 +130,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
 
   const editInitial = {
     title: opp.title,
-    clientId: opp.clientId,
     source: opp.source,
-    contactId: opp.contactId ?? "",
     leadDate: toDateInput(opp.leadDate),
     referralPartnerId: opp.referralPartnerId ?? "",
     eventId: opp.eventId ?? "",
@@ -163,7 +194,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                 title="Edycja leada"
                 trigger="Edytuj"
                 triggerVariant="secondary"
-                fields={[...opportunityFields(options, { financial, path }), { name: "clientId", type: "hidden" }]}
+                fields={opportunityFields(options, { financial, path })}
                 initial={editInitial}
                 url={`/api/opportunities/${opp.id}`}
                 method="PATCH"
@@ -294,12 +325,6 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
               <Field label="Prowadzi">{opp.owner?.fullName ?? "—"}</Field>
               {opp.teamLead && <Field label="Szef zespołu">{opp.teamLead.fullName}</Field>}
               <Field label="Data leada">{formatDate(opp.leadDate)}</Field>
-              {opp.contact && (
-                <Field label="Osoba kontaktowa">
-                  {opp.contact.fullName}
-                  {opp.contact.position && <span className="block text-[12px] text-muted">{opp.contact.position}</span>}
-                </Field>
-              )}
               {opp.projectType && <Field label="Typologia">{labelOf(PROJECT_TYPE_LABEL, opp.projectType)}</Field>}
               {(opp.location || opp.plotArea) && (
                 <Field label="Lokalizacja">
@@ -366,6 +391,96 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                 <p className="eyebrow">Notatki</p>
                 <p className="mt-1.5 whitespace-pre-line text-[13.5px]">{opp.notes}</p>
               </div>
+            )}
+          </Card>
+
+          <Card
+            title="Osoby"
+            action={
+              canEdit && (
+                <div className="flex flex-wrap gap-2">
+                  <FormDialog
+                    title="Powiąż osobę z leadem"
+                    trigger="Powiąż osobę"
+                    triggerVariant="secondary"
+                    triggerSize="sm"
+                    fields={[{ name: "contactId", label: "Osoba", type: "select", options: linkable, required: true }]}
+                    initial={{}}
+                    url={`/api/opportunities/${opp.id}/people`}
+                    submitLabel="Powiąż"
+                    successMessage="Powiązano"
+                  />
+                  {salesWriter && (
+                    <FormDialog
+                      title={`Nowa osoba · ${opp.client.name}`}
+                      trigger="+ Nowa osoba"
+                      triggerSize="sm"
+                      fields={[...personCreateFields({ companyFixed: true }), { name: "opportunityId", type: "hidden" }]}
+                      initial={{ opportunityId: opp.id, decisionRole: "DECYDENT" }}
+                      url="/api/contacts"
+                      submitLabel="Dodaj osobę"
+                      successMessage="Osoba dodana i powiązana z leadem"
+                    />
+                  )}
+                </div>
+              )
+            }
+            padded={false}
+          >
+            {people.length === 0 ? (
+              <p className="px-5 py-4 text-[13px] text-muted">Brak osób.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {people.map((c) => {
+                  const primary = c.id === opp.contactId;
+                  const otherCompany = c.clientId !== opp.clientId;
+                  return (
+                    <li key={c.id} className={`flex flex-wrap items-start justify-between gap-3 px-5 py-3 ${c.isActive ? "" : "opacity-55"}`}>
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-x-2 text-[13.5px] font-semibold">
+                          <Link href={`/contacts/${c.id}`} className="hover:underline">
+                            {c.fullName}
+                          </Link>
+                          {primary && <span className="rounded-[2px] bg-accent px-1 text-[10.5px] font-semibold">główna</span>}
+                        </p>
+                        <p className="text-[12px] text-ink-soft">
+                          {[c.position, labelOf(DECISION_ROLE_LABEL, c.decisionRole).split(" (")[0], otherCompany && c.client.name].filter(Boolean).join(" · ")}
+                        </p>
+                        {(c.email || c.phone) && (
+                          <p className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-muted">
+                            {c.email && <a href={`mailto:${c.email}`} className="hover:underline">{c.email}</a>}
+                            {c.phone && <span>{c.phone}</span>}
+                          </p>
+                        )}
+                      </div>
+                      {canEdit && (
+                        <div className="flex flex-wrap gap-1">
+                          {!primary && !otherCompany && !c.anonymizedAt && (
+                            <ActionButton
+                              url={`/api/opportunities/${opp.id}/people`}
+                              method="POST"
+                              body={{ contactId: c.id, primary: true }}
+                              variant="ghost"
+                              success="Ustawiono osobę główną"
+                            >
+                              Ustaw jako główną
+                            </ActionButton>
+                          )}
+                          <ActionButton
+                            url={`/api/opportunities/${opp.id}/people/${c.id}`}
+                            method="DELETE"
+                            variant="ghost"
+                            confirm={`Odłączyć ${c.fullName} od tego leada? Osoba zostaje w bazie.`}
+                            success="Odłączono"
+                          >
+                            Odłącz
+                          </ActionButton>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </Card>
 

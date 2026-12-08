@@ -189,12 +189,28 @@ model Contact {
 
   activities      Activity[]
   outreach        OutreachSequence[]
+  /// Leady, w których ta osoba jest osobą główną
   opportunities   Opportunity[]
+  /// Wszystkie leady, w które osoba jest zaangażowana (także z innej firmy, np. doradca inwestora)
+  leadLinks       OpportunityContact[]
   privacyRequests PrivacyRequest[]
 
   @@index([clientId])
   @@index([newsletter])
   @@map("kontakty")
+}
+
+/// Osoba ↔ lead (wiele do wielu). Osoba główna leada jest dodatkowo w `Opportunity.contactId`.
+model OpportunityContact {
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  contactId     String
+  contact       Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+
+  @@id([opportunityId, contactId])
+  @@index([contactId])
+  @@map("osoby_leadow")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -283,6 +299,7 @@ model Opportunity {
   activities   Activity[]
   outreach     OutreachSequence?
   noteThread   Note[]
+  people       OpportunityContact[]
 
   @@index([path, stage])
   @@index([clientId])

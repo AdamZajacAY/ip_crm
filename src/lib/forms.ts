@@ -106,9 +106,11 @@ export function clientFields(opts: Pick<FormOptions, "users">): FieldSpec[] {
   ];
 }
 
-export function contactFields(): FieldSpec[] {
+/** Osoba — pełna edycja. `companies` dodaje wybór firmy (przeniesienie osoby, np. po zmianie pracy). */
+export function contactFields({ companies }: { companies?: Option[] } = {}): FieldSpec[] {
   return [
     { name: "fullName", label: "Imię i nazwisko", type: "text", required: true },
+    ...(companies ? [{ name: "clientId", label: "Firma", type: "select", options: companies, required: true } satisfies FieldSpec] : []),
     { name: "position", label: "Stanowisko", type: "text", half: true },
     { name: "decisionRole", label: "Rola w decyzji", type: "select", options: optionsOf(DECISION_ROLE_LABEL), required: true, half: true },
     { name: "email", label: "E-mail", type: "email", half: true },
@@ -139,6 +141,73 @@ export function contactFields(): FieldSpec[] {
       hint: "Osoba poprosiła, żeby się z nią nie kontaktować. Zablokuje outreach i newsletter, adres trafi na listę wykluczeń.",
     },
   ];
+}
+
+/**
+ * Nowa osoba — krótko: kto, z jakiej firmy, jaka rola w decyzji, jak się skontaktować i skąd mamy dane.
+ * Firmę się wpisuje (z podpowiedziami) — jak przy leadzie; `companyFixed`, gdy wynika z karty firmy albo leada.
+ * `leads` dodaje opcjonalne powiązanie z leadem.
+ */
+export function personCreateFields({
+  companyNames,
+  companyFixed = false,
+  leads,
+}: {
+  companyNames?: string[];
+  companyFixed?: boolean;
+  leads?: Option[];
+} = {}): FieldSpec[] {
+  const fields: FieldSpec[] = [{ name: "fullName", label: "Imię i nazwisko", type: "text", required: true }];
+  if (!companyFixed) {
+    fields.push({ name: "company", label: "Firma", type: "text", required: true, suggestions: companyNames });
+  }
+  fields.push(
+    { name: "position", label: "Stanowisko", type: "text", half: true },
+    { name: "decisionRole", label: "Rola w decyzji", type: "select", options: optionsOf(DECISION_ROLE_LABEL), required: true, half: true },
+    { name: "email", label: "E-mail", type: "email", half: true },
+    { name: "phone", label: "Telefon", type: "text", half: true },
+    { name: "linkedinUrl", label: "Profil LinkedIn", type: "url", placeholder: "https://www.linkedin.com/in/…" },
+  );
+  if (leads) fields.push({ name: "opportunityId", label: "Lead", type: "select", options: leads, emptyLabel: "— bez leada —" });
+  fields.push(...privacyFields());
+  return fields;
+}
+
+/** Wartości formularza edycji osoby. */
+export function contactInitial(c: {
+  clientId: string;
+  fullName: string;
+  position: string | null;
+  decisionRole: string;
+  email: string | null;
+  phone: string | null;
+  linkedinUrl: string | null;
+  isPrimary: boolean;
+  newsletter: string;
+  newsletterConsentSource: string | null;
+  notes: string | null;
+  legalBasis: string;
+  dataSource: string | null;
+  informedAt: Date | null;
+  objectedAt: Date | null;
+}) {
+  return {
+    clientId: c.clientId,
+    fullName: c.fullName,
+    position: c.position ?? "",
+    decisionRole: c.decisionRole,
+    email: c.email ?? "",
+    phone: c.phone ?? "",
+    linkedinUrl: c.linkedinUrl ?? "",
+    isPrimary: c.isPrimary,
+    newsletter: c.newsletter,
+    newsletterConsentSource: c.newsletterConsentSource ?? "",
+    notes: c.notes ?? "",
+    legalBasis: c.legalBasis,
+    dataSource: c.dataSource ?? "",
+    informedAt: toDateInput(c.informedAt),
+    objected: !!c.objectedAt,
+  };
 }
 
 /** Pola RODO wspólne dla osób kontaktowych i partnerów polecających. */
@@ -186,6 +255,14 @@ export function leadCreateFields(
   }
   if (!companyFixed) {
     fields.push({
+      name: "nip",
+      label: "NIP",
+      type: "text",
+      placeholder: "opcjonalnie — np. 774-000-14-54",
+      // Nazwa z rejestru trafia do pola „Firma”; adres i typ organizacji jadą ukryte i zasilą nową firmę.
+      lookup: { url: "/api/registry/nip?nip=", label: "Pobierz z KRS", map: { name: "company" } },
+    });
+    fields.push({
       name: "company",
       label: path === "FORMALNA" ? "Zamawiający" : "Firma",
       type: "text",
@@ -193,6 +270,9 @@ export function leadCreateFields(
       suggestions: opts.companyNames,
       placeholder: path === "FORMALNA" ? "np. Gmina Lipowo" : "np. Dom nad Wartą Inwestycje",
     });
+    fields.push(
+      ...(["address", "city", "region", "website", "orgType", "segment"] as const).map((name): FieldSpec => ({ name, type: "hidden" })),
+    );
   }
   fields.push({
     name: "title",
@@ -225,7 +305,6 @@ export function opportunityFields(opts: FormOptions, { financial, path }: { fina
     { name: "referralPartnerId", label: "Kto polecił", type: "select", options: opts.partners, onlyIf: { field: "source", is: "REKOMENDACJE" } },
     { name: "eventId", label: "Wydarzenie", type: "select", options: opts.events, onlyIf: { field: "source", is: "KONFERENCJE" } },
     { name: "sourceDetail", label: "Szczegóły źródła", type: "text", placeholder: "kto polecił, który post, jakie ogłoszenie" },
-    { name: "contactId", label: "Osoba kontaktowa", type: "select", options: opts.contacts, parentField: "clientId", half: true },
     { name: "ownerId", label: "Prowadzi", type: "select", options: opts.users, half: true },
     { name: "teamLeadId", label: "Szef zespołu", type: "select", options: opts.users, half: true },
     { name: "expectedCloseDate", label: "Spodziewana decyzja", type: "date", half: true },

@@ -14,6 +14,13 @@ export const PATCH = withAuth("clients", async (user, req, ctx: IdContext) => {
   if (existing.anonymizedAt) throw new ApiError(409, "Dane tej osoby zostały usunięte (RODO) — rekordu nie edytujemy");
 
   if (input.email && input.email.toLowerCase() !== existing.email?.toLowerCase()) await assertNotSuppressed(input.email);
+  // Przeniesienie do innej firmy (np. osoba zmieniła pracę).
+  const clientId = input.clientId ?? existing.clientId;
+  const moving = clientId !== existing.clientId;
+  if (moving) {
+    const target = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true } });
+    if (!target) throw new ApiError(422, "Nie znaleziono firmy");
+  }
   const willObject = objected ?? !!existing.objectedAt;
   if (willObject && input.newsletter === "ZAPISANY") {
     throw new ApiError(422, "Osoba ze sprzeciwem nie może być zapisana na newsletter");
@@ -25,12 +32,17 @@ export const PATCH = withAuth("clients", async (user, req, ctx: IdContext) => {
 
   await prisma.$transaction(async (tx) => {
     if (input.isPrimary) {
-      await tx.contact.updateMany({ where: { clientId: existing.clientId, id: { not: id } }, data: { isPrimary: false } });
+      await tx.contact.updateMany({ where: { clientId, id: { not: id } }, data: { isPrimary: false } });
+    }
+    if (moving) {
+      // Osobą główną leada jest tylko osoba z jego firmy; powiązanie z leadem zostaje (historia rozmów).
+      await tx.opportunity.updateMany({ where: { contactId: id, clientId: { not: clientId } }, data: { contactId: null } });
     }
     await tx.contact.update({
       where: { id },
       data: {
         ...input,
+        ...(moving && !input.isPrimary ? { isPrimary: false } : {}),
         // Data zgody to dowód zgody: ustawiana przy każdym (ponownym) zapisie, nie przy edycji innych pól.
         ...(subscribing ? { newsletterConsentAt: new Date(), newsletterWithdrawnAt: null } : {}),
         ...(unsubscribing ? { newsletterWithdrawnAt: new Date() } : {}),
@@ -46,6 +58,6 @@ export const PATCH = withAuth("clients", async (user, req, ctx: IdContext) => {
     if (email) await prisma.suppression.deleteMany({ where: { emailHash: emailHash(email), reason: "SPRZECIW" } });
     await audit(user.id, "OBJECTION_WITHDRAWN", "contact", id);
   }
-  await audit(user.id, "UPDATE", "contact", id, Object.keys(input));
+  await audit(user.id, "UPDATE", "contact", id, moving ? { fields: Object.keys(input), movedFrom: existing.clientId } : Object.keys(input));
   return ok({ id });
 });

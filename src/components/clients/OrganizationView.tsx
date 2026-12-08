@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ActivityList } from "@/components/activities/ActivityList";
 import { ContactStrip, QuickAdd } from "@/components/activities/ContactStrip";
 import { NoteComposer, NoteEntry } from "@/components/notes/Notes";
-import { ActionButton } from "@/components/ui/ActionButton";
+import { PersonActions } from "@/components/people/PersonActions";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Card, Field, PageHeader, Pill, SegmentTag } from "@/components/ui/primitives";
 import {
@@ -197,7 +197,9 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
                   <li key={c.id} className={`flex flex-wrap items-start justify-between gap-3 px-5 py-3 ${c.isActive ? "" : "opacity-55"}`}>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-semibold">
-                        {c.fullName}
+                        <Link href={`/contacts/${c.id}`} className="hover:underline">
+                          {c.fullName}
+                        </Link>
                         {c.isPrimary && <span className="rounded-[2px] bg-accent px-1 text-[10.5px] font-semibold">główny</span>}
                         {!c.isActive && !c.anonymizedAt && <span className="text-[11px] font-normal text-muted">nieaktywny</span>}
                         {c.objectedAt && (
@@ -238,67 +240,7 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
                         </p>
                       )}
                     </div>
-                    {salesWriter && !c.anonymizedAt && (
-                      <div className="flex flex-wrap gap-1">
-                        <FormDialog
-                          title="Edycja osoby"
-                          trigger="Edytuj"
-                          triggerVariant="ghost"
-                          triggerSize="sm"
-                          fields={contactFields()}
-                          initial={{
-                            fullName: c.fullName,
-                            position: c.position ?? "",
-                            decisionRole: c.decisionRole,
-                            email: c.email ?? "",
-                            phone: c.phone ?? "",
-                            linkedinUrl: c.linkedinUrl ?? "",
-                            isPrimary: c.isPrimary,
-                            newsletter: c.newsletter,
-                            newsletterConsentSource: c.newsletterConsentSource ?? "",
-                            notes: c.notes ?? "",
-                            legalBasis: c.legalBasis,
-                            dataSource: c.dataSource ?? "",
-                            informedAt: toDateInput(c.informedAt),
-                            objected: !!c.objectedAt,
-                          }}
-                          url={`/api/contacts/${c.id}`}
-                          method="PATCH"
-                          successMessage="Zapisano"
-                        />
-                        <ActionButton
-                          url={`/api/contacts/${c.id}`}
-                          body={{ isActive: !c.isActive }}
-                          variant="ghost"
-                          confirm={c.isActive ? "Dezaktywować osobę? Historia kontaktów zostaje." : undefined}
-                          success={c.isActive ? "Dezaktywowano" : "Przywrócono"}
-                        >
-                          {c.isActive ? "Dezaktywuj" : "Przywróć"}
-                        </ActionButton>
-                        {privacyAccess && (
-                          <a
-                            href={`/api/contacts/${c.id}/export`}
-                            download
-                            className="btn btn-ghost btn-sm"
-                            title="Kopia danych osoby (art. 15 i 20 RODO) — plik JSON"
-                          >
-                            Eksport
-                          </a>
-                        )}
-                        {canErase && (
-                          <ActionButton
-                            url={`/api/contacts/${c.id}/anonymize`}
-                            method="POST"
-                            variant="ghost"
-                            confirm={`Usunąć dane osoby ${c.fullName}? Imię, kontakt i notatki zostaną trwale zastąpione znacznikami, a adres e-mail trafi na listę wykluczeń. Tej operacji nie można cofnąć.`}
-                            success="Dane osoby usunięte"
-                            title="Usunięcie danych (art. 17 RODO) — anonimizacja"
-                          >
-                            Usuń dane
-                          </ActionButton>
-                        )}
-                      </div>
-                    )}
+                    {salesWriter && !c.anonymizedAt && <PersonActions person={c} privacyAccess={privacyAccess} canErase={canErase} />}
                   </li>
                 ))}
               </ul>

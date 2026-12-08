@@ -116,7 +116,7 @@ export const clientCreateSchema = z.object({
 });
 export const clientPatchSchema = clientCreateSchema.partial().extend({ segment: z.enum(SEGMENTS).optional() });
 
-export const contactCreateSchema = z.object({
+const contactShape = z.object({
   clientId: z.string().min(1),
   fullName: requiredText(200),
   position: optText(200),
@@ -135,10 +135,23 @@ export const contactCreateSchema = z.object({
   /** Sprzeciw wobec marketingu — zaznaczenie ustawia datę, blokuje outreach i newsletter */
   objected: z.boolean().optional(),
 });
-export const contactPatchSchema = contactCreateSchema
+
+/**
+ * Nowa osoba: firma z karty (clientId), wpisana nazwa (baza osób — dopasowana jak przy leadzie)
+ * albo firma leada, z którym osobę od razu wiążemy (opportunityId).
+ */
+export const contactCreateSchema = contactShape
+  .extend({ clientId: optId, company: optText(200), opportunityId: optId })
+  .refine((v) => !!v.clientId || !!v.company?.trim() || !!v.opportunityId, { message: "Wpisz firmę", path: ["company"] });
+
+/** Edycja osoby; `clientId` przenosi ją do innej firmy. */
+export const contactPatchSchema = contactShape
   .omit({ clientId: true })
   .partial()
-  .extend({ isActive: z.boolean().optional() });
+  .extend({ isActive: z.boolean().optional(), clientId: z.string().min(1).max(40).optional() });
+
+export const leadPersonSchema = z.object({ contactId: z.string().min(1).max(40), primary: z.boolean().optional() });
+export const personLeadSchema = z.object({ opportunityId: z.string().min(1).max(40) });
 
 // ── Szanse ───────────────────────────────────────────────────────────────────
 const opportunityFields = {
@@ -178,6 +191,14 @@ export const opportunityCreateSchema = z
     clientId: optId,
     company: optText(200),
     path: z.enum(PATHS),
+    // Dane z rejestru (NIP → KRS) dla firmy wpisanej w formularzu leada
+    nip: optText(20),
+    address: optText(300),
+    city: optText(100),
+    region: optText(100),
+    website: optText(300),
+    orgType: optEnum(ORG_TYPES),
+    segment: optEnum(SEGMENTS),
   })
   .refine((v) => !!v.clientId || !!v.company?.trim(), { message: "Wpisz nazwę firmy", path: ["company"] });
 

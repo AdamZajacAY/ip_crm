@@ -237,7 +237,8 @@ export async function exportContact(contactId: string, actorId: string) {
         },
       },
       outreach: true,
-      opportunities: { select: { title: true, stage: true, leadDate: true, closedAt: true } },
+      // Wszystkie leady, z którymi osoba jest powiązana (osoba główna jest na tej liście też)
+      leadLinks: { select: { opportunity: { select: { title: true, stage: true, leadDate: true, closedAt: true, contactId: true } } } },
       privacyRequests: { select: { kind: true, receivedAt: true, status: true, resolvedAt: true } },
     },
   });
@@ -287,7 +288,13 @@ export async function exportContact(contactId: string, actorId: string) {
       notatki: o.notes,
     })),
     // Bez kwot — szacunki honorarium są informacją handlową pracowni, nie danymi osoby.
-    szanse: c.opportunities.map((o) => ({ nazwa: o.title, etap: labelOf(STAGE_LABEL, o.stage), od: iso(o.leadDate), zamknieto: iso(o.closedAt) })),
+    leady: c.leadLinks.map(({ opportunity: o }) => ({
+      nazwa: o.title,
+      etap: labelOf(STAGE_LABEL, o.stage),
+      osoba_glowna: o.contactId === c.id,
+      od: iso(o.leadDate),
+      zamknieto: iso(o.closedAt),
+    })),
     zadania_rodo: c.privacyRequests.map((r) => ({
       rodzaj: labelOf(PRIVACY_REQUEST_KIND_LABEL, r.kind),
       wplynelo: iso(r.receivedAt),
