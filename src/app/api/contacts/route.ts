@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError, ok, parseBody, withAuth } from "@/server/api";
+import { canWriteSales } from "@/lib/rbac";
 import { requireSalesWrite } from "@/server/access";
 import { audit } from "@/server/services/audit";
 import { resolveCompany } from "@/server/services/company";
@@ -10,14 +11,17 @@ import { contactCreateSchema } from "@/server/validators/schemas";
 /**
  * Nowa osoba. Firma: z karty firmy (clientId), wpisana nazwa (baza osób — istniejąca firma albo nowa
  * jako lead „Cel”) albo firma leada, z którym osobę od razu wiążemy (opportunityId).
+ * Poza zespołem sprzedaży osobę dodaje też ten, kto prowadzi lead (do jego firmy) albo opiekuje się firmą.
  */
 export const POST = withAuth("clients", async (user, req) => {
-  requireSalesWrite(user);
   const { objected, company, opportunityId, clientId: pickedId, ...input } = await parseBody(req, contactCreateSchema);
   const lead = opportunityId ? await loadLeadForPeople(user, opportunityId) : null;
-  if (pickedId) {
-    const client = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true } });
-    if (!client) throw new ApiError(422, "Nie znaleziono firmy");
+  const picked = pickedId ? await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true, ownerId: true } }) : null;
+  if (pickedId && !picked) throw new ApiError(422, "Nie znaleziono firmy");
+  if (!canWriteSales(user.role)) {
+    const ownCompany = !!picked && picked.ownerId === user.id;
+    const leadCompany = !!lead && (!picked || picked.id === lead.clientId);
+    if (company?.trim() || !(ownCompany || leadCompany)) requireSalesWrite(user);
   }
   // Osoba, która wniosła sprzeciw albo zażądała usunięcia danych, nie wraca do bazy.
   await assertNotSuppressed(input.email);

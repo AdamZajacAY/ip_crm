@@ -410,18 +410,16 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                     submitLabel="Powiąż"
                     successMessage="Powiązano"
                   />
-                  {salesWriter && (
-                    <FormDialog
-                      title={`Nowa osoba · ${opp.client.name}`}
-                      trigger="+ Nowa osoba"
-                      triggerSize="sm"
-                      fields={[...personCreateFields({ companyFixed: true }), { name: "opportunityId", type: "hidden" }]}
-                      initial={{ opportunityId: opp.id, decisionRole: "DECYDENT" }}
-                      url="/api/contacts"
-                      submitLabel="Dodaj osobę"
-                      successMessage="Osoba dodana i powiązana z leadem"
-                    />
-                  )}
+                  <FormDialog
+                    title={`Nowa osoba · ${opp.client.name}`}
+                    trigger="+ Osoba"
+                    triggerSize="sm"
+                    fields={[...personCreateFields({ companyFixed: true }), { name: "opportunityId", type: "hidden" }]}
+                    initial={{ opportunityId: opp.id, decisionRole: "DECYDENT" }}
+                    url="/api/contacts"
+                    submitLabel="Dodaj osobę"
+                    successMessage="Osoba dodana i powiązana z leadem"
+                  />
                 </div>
               )
             }

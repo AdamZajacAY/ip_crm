@@ -29,7 +29,7 @@ import {
 } from "@/lib/domain";
 import { dayKey, formatDate, formatDateTime, formatMoney, toDateInput } from "@/lib/format";
 import { canErasePersonalData, canRead } from "@/lib/rbac";
-import { clientFields, contactFields, handoverFields, leadCreateFields } from "@/lib/forms";
+import { clientFields, handoverFields, leadCreateFields, personCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { contactStats } from "@/server/activityStats";
@@ -94,6 +94,9 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
   const activities = client.activities.map((a) => toActivityItem(a, user));
   const stats = await contactStats({ clientId: client.id });
   const canNote = salesWriter || client.ownerId === user.id;
+  // Osobę dodaje zespół sprzedaży i opiekun firmy; można ją od razu powiązać z otwartym leadem tej firmy.
+  const canAddPerson = canNote;
+  const leadOptions = open.map((o) => ({ value: o.id, label: o.title }));
   const notes = client.noteThread.map((n) => ({
     id: n.id,
     body: n.body,
@@ -175,15 +178,19 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
               ) : undefined
             }
             action={
-              salesWriter && (
+              canAddPerson && (
                 <FormDialog
-                  title="Nowa osoba"
+                  title={`Nowa osoba · ${client.name}`}
                   trigger="+ Osoba"
                   triggerSize="sm"
-                  fields={[...contactFields(), { name: "clientId", type: "hidden" }]}
-                  initial={{ clientId: client.id, decisionRole: "DECYDENT", newsletter: "BRAK", legalBasis: "UZASADNIONY_INTERES" }}
+                  fields={[
+                    ...personCreateFields({ companyFixed: true, leads: leadOptions.length ? leadOptions : undefined }),
+                    { name: "clientId", type: "hidden" },
+                  ]}
+                  initial={{ clientId: client.id, decisionRole: "DECYDENT", opportunityId: leadOptions.length === 1 ? leadOptions[0].value : "" }}
                   url="/api/contacts"
-                  successMessage="Dodano"
+                  submitLabel="Dodaj osobę"
+                  successMessage="Osoba dodana"
                 />
               )
             }

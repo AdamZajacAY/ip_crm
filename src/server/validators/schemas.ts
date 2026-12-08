@@ -116,6 +116,17 @@ export const clientCreateSchema = z.object({
 });
 export const clientPatchSchema = clientCreateSchema.partial().extend({ segment: z.enum(SEGMENTS).optional() });
 
+/** Osoba kontaktowa wpisana razem z nowym leadem albo klientem (pole „+ osoba kontaktowa”). */
+const inlinePerson = {
+  personName: optText(200),
+  personRole: optEnum(DECISION_ROLES),
+  personPhone: optText(40),
+  personEmail: optEmail,
+};
+
+/** Nowy klient z formularza — firma i opcjonalnie jej osoba kontaktowa. */
+export const clientCreateWithPersonSchema = clientCreateSchema.extend(inlinePerson);
+
 const contactShape = z.object({
   clientId: z.string().min(1),
   fullName: requiredText(200),
@@ -199,6 +210,7 @@ export const opportunityCreateSchema = z
     website: optText(300),
     orgType: optEnum(ORG_TYPES),
     segment: optEnum(SEGMENTS),
+    ...inlinePerson,
   })
   .refine((v) => !!v.clientId || !!v.company?.trim(), { message: "Wpisz nazwę firmy", path: ["company"] });
 

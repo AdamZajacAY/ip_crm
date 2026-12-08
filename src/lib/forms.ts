@@ -58,7 +58,7 @@ const segmentOptions = optionsOf(
  * Nowa firma — krótko: NIP (dane z KRS), nazwa, typ. Segment wynika z typu, adres przychodzi z rejestru;
  * resztę uzupełnia „Edytuj” na karcie firmy.
  */
-export function companyCreateFields(): FieldSpec[] {
+export function companyCreateFields({ withPerson = false }: { withPerson?: boolean } = {}): FieldSpec[] {
   return [
     {
       name: "nip",
@@ -73,6 +73,33 @@ export function companyCreateFields(): FieldSpec[] {
     ...(["address", "city", "region", "website", "segment", "status", "onTargetList"] as const).map(
       (name): FieldSpec => ({ name, type: "hidden" }),
     ),
+    ...(withPerson ? inlinePersonFields() : []),
+  ];
+}
+
+/** Wartości startowe pól osoby wpisywanej razem z leadem / klientem. */
+export const INLINE_PERSON_INITIAL = { personRole: "DECYDENT" };
+
+/**
+ * Osoba kontaktowa razem z nowym leadem albo klientem — pola widać dopiero po zaznaczeniu,
+ * więc formularz zostaje krótki. Resztę danych osoby uzupełnia jej karta.
+ */
+function inlinePersonFields(): FieldSpec[] {
+  const shown: Condition = { field: "withPerson", is: "true" };
+  return [
+    { name: "withPerson", label: "+ osoba kontaktowa", type: "checkbox" },
+    { name: "personName", label: "Imię i nazwisko", type: "text", required: true, half: true, onlyIf: shown },
+    {
+      name: "personRole",
+      label: "Rola w decyzji",
+      type: "select",
+      options: optionsOf(DECISION_ROLE_LABEL),
+      required: true,
+      half: true,
+      onlyIf: shown,
+    },
+    { name: "personPhone", label: "Telefon", type: "text", half: true, onlyIf: shown },
+    { name: "personEmail", label: "E-mail", type: "email", half: true, onlyIf: shown },
   ];
 }
 
@@ -293,6 +320,8 @@ export function leadCreateFields(
       { name: "announcementUrl", label: "Link do ogłoszenia", type: "url", half: true, onlyIf: formal },
     );
   }
+  // Na karcie firmy osoby dodaje się w sekcji „Osoby kontaktowe”.
+  if (!companyFixed) fields.push(...inlinePersonFields());
   return fields;
 }
 

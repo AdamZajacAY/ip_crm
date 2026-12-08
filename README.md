@@ -132,7 +132,9 @@ Każda karta w Pipeline to lead; wygrany lead konwertuje się na klienta.
   z podpowiedziami; CRM szuka jej najpierw po NIP-ie, potem po nazwie (bez względu na wielkość liter i polskie znaki).
   Istniejąca firma dostaje z rejestru tylko brakujące dane (nic nie jest nadpisywane); nowa nazwa zakłada firmę jako
   lead („Pierwszy kontakt”), z typem i segmentem z KRS albo odczytanym z nazwy (TBS, SIM, gmina, szkoła…).
-  Nie ma wyboru ani sprawdzania klienta.
+  Nie ma wyboru ani sprawdzania klienta. Zaznaczenie **+ osoba kontaktowa** pokazuje 4 pola (imię i nazwisko, rola,
+  telefon, e-mail) — osoba trafia do firmy i zostaje osobą główną leada (ta sama osoba w firmie się nie dubluje).
+  To samo pole ma **+ Nowy klient**.
 - Resztę (prowadzący, szef zespołu, inwestycja, honorarium, warunki konkursu) uzupełnia **Edytuj** na karcie leada;
   karta pokazuje tylko wypełnione pola. Osoby leada są w osobnej sekcji **Osoby** (niżej).
 - Zadanie, spotkanie i telefon dodane z karty leada albo z „+” na tablicy mają krótki formularz: tytuł, termin
@@ -149,6 +151,10 @@ Każda karta w Pipeline to lead; wygrany lead konwertuje się na klienta.
 i może być powiązana z dowolną liczbą leadów — także z leadem innej firmy (np. doradca albo kierownik projektu
 po stronie inwestora).
 
+- Osobę dodasz z każdego miejsca: **+ Osoba** w menu Osoby, na karcie leada (sekcja Osoby), na karcie firmy
+  leada i klienta (sekcja Osoby kontaktowe — z opcjonalnym powiązaniem z otwartym leadem tej firmy), **+ → Osoba**
+  na karcie w tablicy Pipeline oraz **+ osoba kontaktowa** w formularzach „+ Nowy lead” i „+ Nowy klient”.
+  Do leada osobę dodaje także ten, kto go prowadzi (prowadzący, szef zespołu), a do firmy — jej opiekun.
 - **+ Osoba** (Osoby): imię i nazwisko, **Firma** (wpisana z podpowiedziami — jak przy leadzie; nowa nazwa zakłada
   firmę jako lead „Cel”), stanowisko, rola w decyzji, kontakt, opcjonalnie lead, skąd mamy dane i data klauzuli.
 - **Karta leada → Osoby**: **Powiąż osobę** (istniejąca osoba — najpierw z firmy leada), **+ Nowa osoba** (od razu

@@ -17,7 +17,7 @@ import {
   type Segment,
 } from "@/lib/domain";
 import { daysUntil, formatDate } from "@/lib/format";
-import { companyCreateFields, leadCreateFields } from "@/lib/forms";
+import { INLINE_PERSON_INITIAL, companyCreateFields, leadCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canWriteSales } from "@/lib/rbac";
 import { plural } from "@/lib/text";
@@ -133,7 +133,7 @@ export async function OrganizationList({ area, sp }: { area: OrgArea; sp: OrgSea
                   title="Nowy lead"
                   trigger="+ Nowy lead"
                   fields={leadCreateFields(options, { path: null })}
-                  initial={{ path: "RELACYJNA" }}
+                  initial={{ path: "RELACYJNA", ...INLINE_PERSON_INITIAL }}
                   url="/api/opportunities"
                   submitLabel="Dodaj lead"
                   successMessage="Lead dodany — jest w Pipeline"
@@ -142,8 +142,8 @@ export async function OrganizationList({ area, sp }: { area: OrgArea; sp: OrgSea
                 <FormDialog
                   title="Nowy klient"
                   trigger="+ Nowy klient"
-                  fields={companyCreateFields()}
-                  initial={{ status: "KLIENT" }}
+                  fields={companyCreateFields({ withPerson: true })}
+                  initial={{ status: "KLIENT", ...INLINE_PERSON_INITIAL }}
                   url="/api/clients"
                   redirectTo="/clients/{id}"
                   successMessage="Klient dodany"

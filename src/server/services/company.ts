@@ -66,3 +66,42 @@ export async function resolveCompany(
   });
   return { id: created.id, name: created.name, status: created.status, created: true };
 }
+
+/** Osoba wpisana razem z nowym leadem albo klientem. */
+export type InlinePerson = {
+  personName?: string | null;
+  personRole?: string | null;
+  personPhone?: string | null;
+  personEmail?: string | null;
+};
+
+/**
+ * Osoba kontaktowa z formularza leada / klienta: ta sama osoba w firmie (po imieniu i nazwisku)
+ * nie dubluje się, nowa powstaje w tej firmie. W nowej firmie zostaje kontaktem głównym.
+ * Listę wykluczeń (RODO) sprawdza wywołujący — przed transakcją.
+ */
+export async function addInlinePerson(
+  db: Db,
+  clientId: string,
+  person: InlinePerson,
+  { primary }: { primary: boolean },
+): Promise<{ id: string; created: boolean } | null> {
+  const fullName = person.personName?.replace(/\s+/g, " ").trim();
+  if (!fullName) return null;
+  const key = normalizeText(fullName);
+  const same = (await db.contact.findMany({ where: { clientId, anonymizedAt: null }, select: { id: true, fullName: true } })).find(
+    (c) => normalizeText(c.fullName) === key,
+  );
+  if (same) return { id: same.id, created: false };
+  const created = await db.contact.create({
+    data: {
+      clientId,
+      fullName,
+      decisionRole: person.personRole ?? "INNY",
+      phone: person.personPhone?.trim() || null,
+      email: person.personEmail?.trim() || null,
+      isPrimary: primary,
+    },
+  });
+  return { id: created.id, created: true };
+}

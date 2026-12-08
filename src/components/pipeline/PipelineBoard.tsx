@@ -7,7 +7,7 @@ import { NoteDialog, RowMenu } from "@/components/notes/Notes";
 import { FormDialogBody } from "@/components/ui/FormDialog";
 import { SegmentTag } from "@/components/ui/primitives";
 import { readError, toast } from "@/components/ui/Toaster";
-import { activityFields, type FormOptions } from "@/lib/forms";
+import { activityFields, personCreateFields, type FormOptions } from "@/lib/forms";
 import { plural } from "@/lib/text";
 
 export type BoardCard = {
@@ -30,12 +30,13 @@ export type BoardCard = {
   lastContactDays: number | null;
 };
 
-type QuickKind = "ZADANIE" | "SPOTKANIE" | "ROZMOWA" | "NOTATKA";
+type QuickKind = "ZADANIE" | "SPOTKANIE" | "ROZMOWA" | "NOTATKA" | "OSOBA";
 const QUICK: { kind: QuickKind; label: string; title: string }[] = [
   { kind: "ZADANIE", label: "Zadanie", title: "Nowe zadanie" },
   { kind: "SPOTKANIE", label: "Spotkanie", title: "Nowe spotkanie" },
   { kind: "ROZMOWA", label: "Telefon", title: "Nowy telefon" },
   { kind: "NOTATKA", label: "Notatka", title: "Nowa notatka" },
+  { kind: "OSOBA", label: "Osoba", title: "Nowa osoba" },
 ];
 
 export type BoardColumn = { stage: string; label: string; hint: string; probability: number };
@@ -176,7 +177,7 @@ export function PipelineBoard({
                       {c.canEdit && (
                         <span className="-mr-1.5 -mt-1" draggable={false} onDragStart={(e) => e.preventDefault()}>
                           <RowMenu
-                            label="Dodaj zadanie, spotkanie, telefon albo notatkę"
+                            label="Dodaj zadanie, spotkanie, telefon, notatkę albo osobę"
                             trigger={<span className="text-[15px] leading-none">+</span>}
                             items={QUICK.map((q) => ({ label: q.label, onClick: () => setAdding({ card: c, kind: q.kind }) }))}
                           />
@@ -254,6 +255,17 @@ export function PipelineBoard({
       {adding &&
         (adding.kind === "NOTATKA" ? (
           <NoteDialog target={{ opportunityId: adding.card.id }} onClose={() => setAdding(null)} />
+        ) : adding.kind === "OSOBA" ? (
+          <FormDialogBody
+            title={`Nowa osoba · ${adding.card.clientName}`}
+            fields={[...personCreateFields({ companyFixed: true }), { name: "opportunityId", type: "hidden" }]}
+            initial={{ opportunityId: adding.card.id, decisionRole: "DECYDENT" }}
+            url="/api/contacts"
+            method="POST"
+            submitLabel="Dodaj osobę"
+            successMessage="Osoba dodana i powiązana z leadem"
+            onClose={() => setAdding(null)}
+          />
         ) : (
           <FormDialogBody
             title={`${QUICK.find((q) => q.kind === adding.kind)?.title} · ${adding.card.title}`}

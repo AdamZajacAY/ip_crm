@@ -19,7 +19,7 @@ import {
   type Stage,
 } from "@/lib/domain";
 import { addDays, dayKey, daysUntil, formatDateShort, formatMoney, warsawMidnight } from "@/lib/format";
-import { leadCreateFields } from "@/lib/forms";
+import { INLINE_PERSON_INITIAL, leadCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { canEditOpportunity } from "@/server/access";
@@ -152,7 +152,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             title={path === "FORMALNA" ? "Nowy lead — konkurs lub przetarg" : "Nowy lead"}
             trigger="+ Nowy lead"
             fields={leadCreateFields(options, { path })}
-            initial={{ path }}
+            initial={{ path, ...INLINE_PERSON_INITIAL }}
             url="/api/opportunities"
             submitLabel="Dodaj lead"
             successMessage="Lead dodany"

@@ -18,7 +18,8 @@ import { audit } from "@/server/services/audit";
 import { promoteClientStatus } from "@/server/services/contact";
 import type { CurrentUser } from "@/server/session";
 import { dateOnlyUtc, dayKey } from "@/lib/format";
-import { resolveCompany, type ResolvedCompany } from "@/server/services/company";
+import { addInlinePerson, resolveCompany, type ResolvedCompany } from "@/server/services/company";
+import { assertNotSuppressed } from "@/server/services/privacy";
 import { ensureLeadLink } from "@/server/services/leadPeople";
 import type {
   boardDecisionSchema,
@@ -72,7 +73,11 @@ async function assertRefs(clientId: string, refs: { contactId?: string | null })
  * dopiero po konwersji wygranego leada.
  */
 export async function createOpportunity(user: CurrentUser, input: CreateInput) {
-  const { clientId: pickedId, company, title, source, nip, address, city, region, website, orgType, segment, ...rest } = input;
+  const { clientId: pickedId, company, title, source, nip, address, city, region, website, orgType, segment, ...withPerson } = input;
+  const { personName, personRole, personPhone, personEmail, ...rest } = withPerson;
+  const person = rest.contactId ? null : { personName, personRole, personPhone, personEmail };
+  // Osoba, która wniosła sprzeciw albo zażądała usunięcia danych, nie wraca do bazy.
+  if (person?.personName?.trim()) await assertNotSuppressed(personEmail);
   const leadSource = source ?? (input.path === "FORMALNA" ? "KONKURSY_PRZETARGI" : null);
   if (!leadSource) throw new ApiError(422, "Wybierz źródło leada — liczą go wskaźniki źródeł");
   const ownerId = rest.ownerId === undefined ? user.id : rest.ownerId;
@@ -89,7 +94,7 @@ export async function createOpportunity(user: CurrentUser, input: CreateInput) {
   const data = stripFinancials(user, rest);
   const firstStage = stagesForPath(input.path)[0];
 
-  const { opp, firm } = await prisma.$transaction(async (tx) => {
+  const { opp, firm, newPerson } = await prisma.$transaction(async (tx) => {
     const firm =
       picked ??
       (await resolveCompany(
@@ -100,9 +105,13 @@ export async function createOpportunity(user: CurrentUser, input: CreateInput) {
     await assertRefs(firm.id, rest);
     // Porzucony lead wraca do pozyskania.
     if (firm.status === "NIEAKTYWNY") await tx.client.update({ where: { id: firm.id }, data: { status: "KONTAKT" } });
+    // Osoba wpisana w formularzu leada zostaje jego osobą główną.
+    const newPerson = person ? await addInlinePerson(tx, firm.id, person, { primary: firm.created }) : null;
+    const contactId = data.contactId ?? newPerson?.id;
     const opp = await tx.opportunity.create({
       data: {
         ...data,
+        contactId,
         title: title?.trim() || firm.name,
         source: leadSource,
         clientId: firm.id,
@@ -110,11 +119,12 @@ export async function createOpportunity(user: CurrentUser, input: CreateInput) {
         ownerId,
         stage: firstStage,
         stageChanges: { create: { toStage: firstStage, changedById: user.id } },
-        ...(data.contactId ? { people: { create: { contactId: data.contactId } } } : {}),
+        ...(contactId ? { people: { create: { contactId } } } : {}),
       },
     });
-    return { opp, firm };
+    return { opp, firm, newPerson };
   });
+  if (newPerson?.created) await audit(user.id, "CREATE", "contact", newPerson.id, { clientId: firm.id, via: "lead" });
   if (firm.created) await audit(user.id, "CREATE", "client", firm.id, { via: "lead" });
   else await promoteClientStatus(firm.id, "KONTAKT");
   await audit(user.id, "CREATE", "opportunity", opp.id, { title: opp.title, path: opp.path, source: opp.source });
