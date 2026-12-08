@@ -13,7 +13,6 @@ import {
   LEAD_SOURCE_LABEL,
   NEWSLETTER_STATUS_LABEL,
   ORG_TYPE_LABEL,
-  PATH_LABEL,
   REFERENCE_STATUS_LABEL,
   RETENTION,
   SEGMENT_DESC,
@@ -30,7 +29,7 @@ import {
 } from "@/lib/domain";
 import { dayKey, formatDate, formatDateTime, formatMoney, toDateInput } from "@/lib/format";
 import { canErasePersonalData, canRead } from "@/lib/rbac";
-import { clientFields, contactFields, handoverFields, opportunityFields } from "@/lib/forms";
+import { clientFields, contactFields, handoverFields, leadCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { contactStats } from "@/server/activityStats";
@@ -146,17 +145,14 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
               />
             )}
             <FormDialog
-              title="Nowa szansa"
-              trigger="+ Szansa"
-              fields={[
-                ...opportunityFields(options, { withClient: false, financial }),
-                { name: "clientId", type: "hidden" },
-                { name: "path", label: "Ścieżka", type: "select", options: Object.entries(PATH_LABEL).map(([value, label]) => ({ value, label })), required: true },
-              ]}
-              initial={{ clientId: client.id, path: segment === "A" ? "FORMALNA" : "RELACYJNA", ownerId: user.id }}
+              title={`Nowy lead · ${client.name}`}
+              trigger="+ Lead"
+              fields={[...leadCreateFields(options, { path: null, companyFixed: true }), { name: "clientId", type: "hidden" }]}
+              initial={{ clientId: client.id, path: segment === "A" ? "FORMALNA" : "RELACYJNA" }}
               url="/api/opportunities"
               redirectTo="/pipeline/{id}"
-              successMessage="Szansa dodana"
+              submitLabel="Dodaj lead"
+              successMessage="Lead dodany"
             />
           </>
         }
@@ -164,7 +160,7 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
 
       <ContactStrip
         stats={stats}
-        extra={{ label: "Szanse", value: open.length, hint: won ? `otwarte · ${won} wygrane` : "otwarte" }}
+        extra={{ label: "Leady", value: open.length, hint: won ? `otwarte · ${won} wygrane` : "otwarte" }}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -309,14 +305,14 @@ export async function OrganizationView({ id, area }: { id: string; area: OrgArea
             )}
           </Card>
 
-          <Card title="Szanse" description={`${open.length} otwartych · ${client.opportunities.length - open.length} zamkniętych`} padded={false}>
+          <Card title="Leady" description={`${open.length} otwartych · ${client.opportunities.length - open.length} zamkniętych`} padded={false}>
             {client.opportunities.length === 0 ? (
-              <p className="px-5 py-4 text-[13px] text-muted">Brak szans.</p>
+              <p className="px-5 py-4 text-[13px] text-muted">Brak leadów.</p>
             ) : (
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Szansa</th>
+                    <th>Lead</th>
                     <th>Ścieżka</th>
                     <th>Etap</th>
                     <th>Źródło</th>

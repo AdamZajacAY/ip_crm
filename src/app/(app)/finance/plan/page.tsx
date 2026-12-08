@@ -421,7 +421,7 @@ function Pipeline({ opps, firstQuarter }: { opps: { stage: string; value: number
     <p className="flex items-start gap-2 border-t border-line px-5 py-3 text-[12.5px] text-ink-soft">
       <ToneIcon tone={tone} />
       <span>
-        Otwarte szanse w CRM: <strong>{open.length}</strong> o wartości {zlc(value)}, ważone etapem {zlc(weighted)}
+        Otwarte leady w CRM: <strong>{open.length}</strong> o wartości {zlc(value)}, ważone etapem {zlc(weighted)}
         {missing > 0 ? ` (${missing} bez wartości)` : ""}. Plan na I kw.: {zlc(firstQuarter)}
         {cover !== null ? ` — lejek pokrywa ${pct(cover)}` : ""}.
       </span>

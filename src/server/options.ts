@@ -28,6 +28,7 @@ export async function formOptions(): Promise<FormOptions> {
   return {
     users: users.map((u) => ({ value: u.id, label: u.fullName })),
     clients: clients.map((c) => ({ value: c.id, label: `${c.name} · ${c.segment}${c.status === "KLIENT" ? " · klient" : ""}` })),
+    companyNames: clients.map((c) => c.name),
     contacts: contacts.map((c) => ({
       value: c.id,
       label: c.position ? `${c.fullName} — ${c.position}` : c.fullName,

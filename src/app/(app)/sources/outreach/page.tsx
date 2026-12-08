@@ -12,7 +12,7 @@ import {
   type OutreachOutcome,
 } from "@/lib/domain";
 import { addDays, daysUntil, formatDate, formatDateShort, toDateInput } from "@/lib/format";
-import { optionsOf } from "@/lib/forms";
+import { companyCreateFields, optionsOf } from "@/lib/forms";
 import { OUTREACH_PHASES, OUTREACH_PHASE_LABEL, outreachNextStep, outreachPhase } from "@/lib/outreach";
 import { prisma } from "@/lib/prisma";
 import { canWriteSales } from "@/lib/rbac";
@@ -220,7 +220,7 @@ export default async function OutreachPage() {
                                   url={`/api/outreach/${s.id}`}
                                   body={{ outcome: "SPOTKANIE" }}
                                   variant="primary"
-                                  success="Spotkanie — szansa założona"
+                                  success="Spotkanie — lead w pipeline"
                                   redirectTo="/pipeline/{opportunityId}"
                                 >
                                   Spotkanie
@@ -265,9 +265,22 @@ export default async function OutreachPage() {
         description="W każdej firmie: decydent (właściciel, prezes, dyrektor ds. inwestycji) i osoba od przygotowania inwestycji"
         padded={false}
         action={
-          <Link href="/leads?lista=1" className="link text-[12.5px]">
-            W leadach →
-          </Link>
+          <span className="flex items-center gap-3">
+            <Link href="/leads?lista=1" className="link text-[12.5px]">
+              W leadach →
+            </Link>
+            {salesWriter && (
+              <FormDialog
+                title="Firma na listę docelową"
+                trigger="+ Firma"
+                triggerSize="sm"
+                fields={companyCreateFields()}
+                initial={{ status: "CEL", onTargetList: true }}
+                url="/api/clients"
+                successMessage="Dodano do listy docelowej"
+              />
+            )}
+          </span>
         }
       >
         <div className="overflow-x-auto">

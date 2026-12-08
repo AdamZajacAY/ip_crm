@@ -164,7 +164,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <Card
                   key={path}
                   title={PATH_LABEL[path]}
-                  description={`${p.count} otwartych szans`}
+                  description={`${p.count} otwartych leadów`}
                   action={
                     <Link href={`/pipeline?path=${path}`} className="link text-[12.5px]">
                       Tablica →
@@ -178,7 +178,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     </div>
                   )}
                   <BarList
-                    empty="Brak otwartych szans"
+                    empty="Brak otwartych leadów"
                     rows={stages.map((s) => ({
                       key: s,
                       label: STAGE_LABEL[s],
@@ -207,7 +207,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               }
             >
               <BarList
-                empty="Brak szans w tym roku"
+                empty="Brak leadów w tym roku"
                 rows={sources
                   .filter((r) => r.source !== "INNE" || r.leads > 0)
                   .map((r) => ({
@@ -216,7 +216,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     value: r.leads,
                     display: `${r.leads}${r.won ? ` · ${r.won} wygr.` : ""}`,
                     href: SOURCE_PROFILE[r.source].href ?? undefined,
-                    hint: `${r.leads} szans, ${r.meetings} spotkań, ${r.won} wygranych`,
+                    hint: `${r.leads} leadów, ${r.meetings} spotkań, ${r.won} wygranych`,
                   }))}
               />
             </Card>

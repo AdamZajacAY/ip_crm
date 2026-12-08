@@ -19,7 +19,7 @@ import {
   type Stage,
 } from "@/lib/domain";
 import { addDays, dayKey, daysUntil, formatDateShort, formatMoney, warsawMidnight } from "@/lib/format";
-import { opportunityFields } from "@/lib/forms";
+import { leadCreateFields } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { canSeeFinancials, canWriteSales } from "@/lib/rbac";
 import { canEditOpportunity } from "@/server/access";
@@ -147,16 +147,15 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Pipeline"
-        description="Przeciągnij kartę, żeby zmienić etap. Za bramkę go/no-go przechodzi tylko szansa z decyzją GO."
         actions={
           <FormDialog
-            title="Nowa szansa"
-            trigger="+ Nowa szansa"
-            fields={opportunityFields(options, { withClient: true, financial })}
-            initial={{ path, source: path === "FORMALNA" ? "KONKURSY_PRZETARGI" : "" }}
+            title={path === "FORMALNA" ? "Nowy lead — konkurs lub przetarg" : "Nowy lead"}
+            trigger="+ Nowy lead"
+            fields={leadCreateFields(options, { path })}
+            initial={{ path }}
             url="/api/opportunities"
-            redirectTo="/pipeline/{id}"
-            successMessage="Szansa dodana"
+            submitLabel="Dodaj lead"
+            successMessage="Lead dodany"
           />
         }
       />

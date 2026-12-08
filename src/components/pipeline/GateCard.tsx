@@ -246,7 +246,7 @@ export function GateCard({
 
           {!closed && !dirty && (savedBand === "NO_GO" || card.boardDecision === "NO_GO") && (
             <p className="text-[13px] text-ink">
-              <span className="mr-1 font-bold text-crit">✕</span>Bramka wskazuje rezygnację — zamknij szansę przyciskiem „Zamknij” i
+              <span className="mr-1 font-bold text-crit">✕</span>Bramka wskazuje rezygnację — zamknij leada przyciskiem „Zamknij” i
               wpisz powód.
             </p>
           )}

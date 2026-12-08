@@ -293,7 +293,7 @@ export default async function PrivacyPage() {
       <Card
         className="mt-6"
         title="Przegląd okresów przechowywania"
-        description={`Osoby bez kontaktu: potencjalni klienci > ${RETENTION.prospectContactMonths} mies., klienci z umową > ${RETENTION.clientContactMonths / 12} lat, partnerzy > ${RETENTION.partnerMonths} mies. Bez otwartych szans.`}
+        description={`Osoby bez kontaktu: potencjalni klienci > ${RETENTION.prospectContactMonths} mies., klienci z umową > ${RETENTION.clientContactMonths / 12} lat, partnerzy > ${RETENTION.partnerMonths} mies. Bez otwartych leadów.`}
         padded={false}
       >
         <div id="retencja" className="scroll-mt-6">

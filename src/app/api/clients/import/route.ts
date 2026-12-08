@@ -1,3 +1,4 @@
+import { ORG_TYPE_SEGMENT } from "@/lib/domain";
 import { prisma } from "@/lib/prisma";
 import { plural } from "@/lib/text";
 import { requireSalesWrite } from "@/server/access";
@@ -78,7 +79,12 @@ export const POST = withAuth("clients", async (user, req) => {
   const created = await prisma.$transaction(
     toAdd.map((r) =>
       prisma.client.create({
-        data: { ...r.data!, status: r.data!.status ?? fallbackStatus, ownerId: r.data!.ownerId ?? user.id },
+        data: {
+          ...r.data!,
+          segment: r.data!.segment ?? ORG_TYPE_SEGMENT[r.data!.orgType ?? "INNY"],
+          status: r.data!.status ?? fallbackStatus,
+          ownerId: r.data!.ownerId ?? user.id,
+        },
         select: { id: true, name: true, segment: true },
       }),
     ),

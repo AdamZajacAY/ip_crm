@@ -63,7 +63,7 @@ export function CloseDialog({
         setError(await readError(res));
         return;
       }
-      toast(outcome === "UMOWA" ? "Gratulacje — umowa zapisana" : "Szansa zamknięta", "ok");
+      toast(outcome === "UMOWA" ? "Gratulacje — umowa zapisana" : "Lead zamknięty", "ok");
       setOpen(false);
       router.refresh();
     } finally {
@@ -74,10 +74,10 @@ export function CloseDialog({
   return (
     <>
       <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
-        Zamknij szansę
+        Zamknij lead
       </button>
       {open && (
-        <Modal title="Zamknięcie szansy" onClose={() => setOpen(false)} wide>
+        <Modal title="Zamknięcie leada" onClose={() => setOpen(false)} wide>
           <form onSubmit={submit} className="space-y-5">
             <fieldset>
               <legend className="eyebrow mb-2">Wynik</legend>
@@ -190,7 +190,7 @@ export function CloseDialog({
                 Anuluj
               </button>
               <button type="submit" className="btn btn-primary" disabled={pending}>
-                {pending ? "Zapisywanie…" : "Zamknij szansę"}
+                {pending ? "Zapisywanie…" : "Zamknij lead"}
               </button>
             </div>
           </form>

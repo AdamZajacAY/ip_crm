@@ -133,7 +133,7 @@ export default async function EventsPage() {
         <div className="mt-3 grid grid-cols-2 gap-4 border-t border-line pt-3 sm:grid-cols-4">
           <Figure label="Umówione przed" value={e.meetingsPlanned ?? "—"} hint="cel 3–5" />
           <Figure label="Spotkania odbyte" value={held} hint="cel ≥ 3" />
-          <Figure label="Szanse z wydarzenia" value={e._count.opportunities} />
+          <Figure label="Leady z wydarzenia" value={e._count.opportunities} />
           <div>
             <p className="eyebrow">Follow-up 48 h</p>
             <p className="mt-1.5 text-[13px] font-semibold">

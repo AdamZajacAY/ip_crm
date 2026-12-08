@@ -60,7 +60,7 @@ export default async function FinanceProjectsPage({ searchParams }: { searchPara
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Wpływy z podpisanych umów" value={zlc(signed)} hint={`${pct(r.totals.revenue ? signed / r.totals.revenue : 0)} wpływów roku`} />
         <Stat label="Wpływy z nowych projektów" value={zlc(r.byStatus.NOWY.expected)} hint={`${r.byStatus.NOWY.count} ${plural(r.byStatus.NOWY.count, "projekt", "projekty", "projektów")}, ważone prawdopodobieństwem`} />
-        <Stat label="Pipeline poza prognozą" value={zlc(p.unscheduledWeighted + p.crm.weighted)} hint="budżet bez planu płatności + szanse w CRM, ważone" />
+        <Stat label="Pipeline poza prognozą" value={zlc(p.unscheduledWeighted + p.crm.weighted)} hint="budżet bez planu płatności + leady w CRM, ważone" />
         <Stat
           label="Pokrycie luki do celu"
           value={p.coverage === null ? "—" : pct(p.coverage)}
@@ -206,23 +206,23 @@ export default async function FinanceProjectsPage({ searchParams }: { searchPara
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <Card title="Pipeline CRM według etapu" description="Otwarte szanse spoza budżetu, ważone prawdopodobieństwem etapu">
+        <Card title="Pipeline CRM według etapu" description="Otwarte leady spoza budżetu, ważone prawdopodobieństwem etapu">
           <BarList
-            empty="Brak otwartych szans z wyceną"
+            empty="Brak otwartych leadów z wyceną"
             rows={p.crm.byStage.map((s) => ({
               key: s.stage,
               label: `${STAGE_LABEL[s.stage as Stage] ?? s.stage} (${s.count})`,
               value: s.weighted,
               display: zlc(s.weighted),
-              hint: `${s.count} szans, wartość ${zl(s.value)}, ważone ${zl(s.weighted)}`,
+              hint: `${s.count} leadów, wartość ${zl(s.value)}, ważone ${zl(s.weighted)}`,
             }))}
           />
           <p className="mt-4 text-[12px] text-muted">
-            {p.crm.matchedCount > 0 ? `${p.crm.matchedCount} szans dopasowano do projektów w budżecie — nie są liczone drugi raz. ` : ""}
-            {p.crm.unpriced > 0 ? `${p.crm.unpriced} szans bez wyceny honorarium.` : ""}
+            {p.crm.matchedCount > 0 ? `${p.crm.matchedCount} leadów dopasowano do projektów w budżecie — nie są liczone drugi raz. ` : ""}
+            {p.crm.unpriced > 0 ? `${p.crm.unpriced} leadów bez wyceny honorarium.` : ""}
           </p>
         </Card>
-        <Card title="Otwarte szanse" padded={false}>
+        <Card title="Otwarte leady" padded={false}>
           {openOpps.length === 0 ? (
             <p className="p-5 text-[13px] text-muted">Brak otwartych szans w CRM.</p>
           ) : (

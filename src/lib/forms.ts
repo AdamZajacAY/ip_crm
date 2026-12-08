@@ -1,4 +1,4 @@
-import type { FieldSpec, Option } from "@/components/ui/FormDialog";
+import type { Condition, FieldSpec, Option } from "@/components/ui/FormDialog";
 import {
   ACTIVITY_KIND_LABEL,
   RECURRENCE_LABEL,
@@ -28,6 +28,8 @@ import {
   ROLE_LABEL,
   SEGMENT_LABEL,
   TIME_CATEGORY_LABEL,
+  type ActivityKind,
+  type SalesPath,
 } from "@/lib/domain";
 import { toDateInput, toDateTimeInput } from "@/lib/format";
 
@@ -40,6 +42,8 @@ export function optionsOf(map: Record<string, string>): Option[] {
 export type FormOptions = {
   users: Option[];
   clients: Option[];
+  /** Nazwy firm z CRM — podpowiedzi w polu „Firma” nowego leada */
+  companyNames: string[];
   contacts: Option[];
   partners: Option[];
   events: Option[];
@@ -49,6 +53,28 @@ export type FormOptions = {
 const segmentOptions = optionsOf(
   Object.fromEntries(Object.entries(SEGMENT_LABEL).map(([k, v]) => [k, `${k} — ${v}`])),
 );
+
+/**
+ * Nowa firma — krótko: NIP (dane z KRS), nazwa, typ. Segment wynika z typu, adres przychodzi z rejestru;
+ * resztę uzupełnia „Edytuj” na karcie firmy.
+ */
+export function companyCreateFields(): FieldSpec[] {
+  return [
+    {
+      name: "nip",
+      label: "NIP",
+      type: "text",
+      placeholder: "np. 774-000-14-54",
+      hint: "Opcjonalnie — „Pobierz z KRS” wstawi nazwę i adres.",
+      lookup: { url: "/api/registry/nip?nip=", label: "Pobierz z KRS" },
+    },
+    { name: "name", label: "Nazwa", type: "text", required: true },
+    { name: "orgType", label: "Typ organizacji", type: "select", options: optionsOf(ORG_TYPE_LABEL), required: true },
+    ...(["address", "city", "region", "website", "segment", "status", "onTargetList"] as const).map(
+      (name): FieldSpec => ({ name, type: "hidden" }),
+    ),
+  ];
+}
 
 export function clientFields(opts: Pick<FormOptions, "users">): FieldSpec[] {
   return [
@@ -138,44 +164,76 @@ function privacyFields(): FieldSpec[] {
 }
 
 const sourceOptions = optionsOf(LEAD_SOURCE_LABEL);
+/** Ścieżka relacyjna: wszystkie źródła poza konkursami i przetargami (te mają ścieżkę formalną). */
+const relationalSourceOptions = sourceOptions.filter((o) => o.value !== "KONKURSY_PRZETARGI");
 
-export function opportunityFields(
+/**
+ * Nowy lead — tylko to, bez czego nie da się zacząć: firma, czego dotyczy, skąd przyszedł.
+ * Firmę się wpisuje (z podpowiedziami); nowa nazwa zakłada firmę jako lead, nie klienta.
+ * Resztę (inwestycja, honorarium, osoby, szef zespołu) uzupełnia się na karcie leada.
+ */
+export function leadCreateFields(
   opts: FormOptions,
-  { withClient, financial, path }: { withClient: boolean; financial: boolean; path?: "FORMALNA" | "RELACYJNA" },
+  { path, companyFixed = false }: { path: SalesPath | null; companyFixed?: boolean },
 ): FieldSpec[] {
-  const fields: FieldSpec[] = [{ name: "title", label: "Nazwa szansy", type: "text", required: true, placeholder: "np. Kwartał przy ul. …" }];
-  if (withClient) {
+  const relational: Condition | undefined = path === null ? { field: "path", is: "RELACYJNA" } : undefined;
+  const formal: Condition | undefined = path === null ? { field: "path", is: "FORMALNA" } : undefined;
+  const fields: FieldSpec[] = [];
+  if (path === null) {
+    fields.push({ name: "path", label: "Ścieżka", type: "select", options: optionsOf(PATH_LABEL), required: true });
+  } else {
+    fields.push({ name: "path", type: "hidden" });
+  }
+  if (!companyFixed) {
+    fields.push({
+      name: "company",
+      label: path === "FORMALNA" ? "Zamawiający" : "Firma",
+      type: "text",
+      required: true,
+      suggestions: opts.companyNames,
+      placeholder: path === "FORMALNA" ? "np. Gmina Lipowo" : "np. Dom nad Wartą Inwestycje",
+    });
+  }
+  fields.push({
+    name: "title",
+    label: path === "FORMALNA" ? "Postępowanie" : "Czego dotyczy",
+    type: "text",
+    placeholder: path === "FORMALNA" ? "np. konkurs — szkoła podstawowa" : "np. osiedle przy ul. … — 120 mieszkań",
+  });
+  if (path !== "FORMALNA") {
     fields.push(
-      { name: "clientId", label: "Firma", type: "select", options: opts.clients, emptyLabel: "+ Nowa firma — wpisz nazwę poniżej" },
-      { name: "newClientName", label: "Nazwa nowej firmy", type: "text", onlyIfEmpty: "clientId", half: true },
-      {
-        name: "newClientOrgType",
-        label: "Typ organizacji",
-        type: "select",
-        options: optionsOf(ORG_TYPE_LABEL),
-        onlyIfEmpty: "clientId",
-        half: true,
-        hint: "Z typu wynika segment A–D",
-      },
-      { name: "path", label: "Ścieżka", type: "select", options: optionsOf(PATH_LABEL), required: true, half: true },
+      { name: "source", label: "Źródło", type: "select", options: relationalSourceOptions, required: path !== null, onlyIf: relational },
+      { name: "referralPartnerId", label: "Kto polecił", type: "select", options: opts.partners, onlyIf: { field: "source", is: "REKOMENDACJE" } },
+      { name: "eventId", label: "Wydarzenie", type: "select", options: opts.events, onlyIf: { field: "source", is: "KONFERENCJE" } },
     );
   }
-  fields.push(
-    { name: "source", label: "Źródło leada", type: "select", options: sourceOptions, required: true, half: true },
-    { name: "contactId", label: "Osoba kontaktowa", type: "select", options: opts.contacts, parentField: "clientId", half: true },
+  if (path !== "RELACYJNA") {
+    fields.push(
+      { name: "submissionDeadline", label: "Termin złożenia", type: "date", half: true, onlyIf: formal },
+      { name: "announcementUrl", label: "Link do ogłoszenia", type: "url", half: true, onlyIf: formal },
+    );
+  }
+  return fields;
+}
+
+/** Edycja leada: wszystko, co uzupełnia się z czasem. Notatki są osobno (wątek notatek na karcie). */
+export function opportunityFields(opts: FormOptions, { financial, path }: { financial: boolean; path: SalesPath }): FieldSpec[] {
+  const fields: FieldSpec[] = [
+    { name: "title", label: path === "FORMALNA" ? "Postępowanie" : "Czego dotyczy", type: "text", required: true },
+    { name: "source", label: "Źródło", type: "select", options: sourceOptions, required: true, half: true },
     { name: "leadDate", label: "Data leada", type: "date", half: true },
-    { name: "referralPartnerId", label: "Polecił (partner)", type: "select", options: opts.partners, half: true },
-    { name: "eventId", label: "Wydarzenie", type: "select", options: opts.events, half: true },
+    { name: "referralPartnerId", label: "Kto polecił", type: "select", options: opts.partners, onlyIf: { field: "source", is: "REKOMENDACJE" } },
+    { name: "eventId", label: "Wydarzenie", type: "select", options: opts.events, onlyIf: { field: "source", is: "KONFERENCJE" } },
     { name: "sourceDetail", label: "Szczegóły źródła", type: "text", placeholder: "kto polecił, który post, jakie ogłoszenie" },
-    { type: "section", label: "Kto prowadzi" },
+    { name: "contactId", label: "Osoba kontaktowa", type: "select", options: opts.contacts, parentField: "clientId", half: true },
     { name: "ownerId", label: "Prowadzi", type: "select", options: opts.users, half: true },
     { name: "teamLeadId", label: "Szef zespołu", type: "select", options: opts.users, half: true },
+    { name: "expectedCloseDate", label: "Spodziewana decyzja", type: "date", half: true },
     { type: "section", label: "Inwestycja" },
     { name: "projectType", label: "Typologia", type: "select", options: optionsOf(PROJECT_TYPE_LABEL), half: true },
     { name: "location", label: "Lokalizacja / działka", type: "text", half: true },
     { name: "plotArea", label: "Powierzchnia działki (m²)", type: "number", half: true },
-    { name: "expectedCloseDate", label: "Spodziewana decyzja", type: "date", half: true },
-  );
+  ];
   if (financial) {
     fields.push(
       { name: "value", label: "Szacowane honorarium netto (PLN)", type: "number", half: true },
@@ -183,24 +241,62 @@ export function opportunityFields(
     );
   }
   fields.push({ name: "needs", label: "Potrzeby, program, terminy", type: "textarea" });
-  if (path !== "RELACYJNA") {
+  if (path === "FORMALNA") {
     fields.push(
-      { type: "section", label: "Ścieżka formalna — konkurs lub przetarg" },
+      { type: "section", label: "Konkurs lub przetarg" },
       { name: "procedure", label: "Tryb", type: "select", options: optionsOf(PROCEDURE_LABEL), half: true },
-      { name: "announcementSource", label: "Ogłoszenie", type: "select", options: optionsOf(ANNOUNCEMENT_SOURCE_LABEL), half: true },
       { name: "submissionDeadline", label: "Termin złożenia", type: "date", half: true },
+      { name: "announcementSource", label: "Ogłoszenie", type: "select", options: optionsOf(ANNOUNCEMENT_SOURCE_LABEL), half: true },
       { name: "announcementUrl", label: "Link do ogłoszenia", type: "url", half: true },
       { name: "conditions", label: "Analiza warunków: regulamin, kryteria, budżet", type: "textarea" },
     );
   }
-  fields.push({ name: "notes", label: "Notatki", type: "textarea" });
+  return fields;
+}
+
+/**
+ * Szybkie dodanie z karty leada albo firmy: rodzaj już wybrany, firma i lead ustawione.
+ * Tylko tytuł, termin, osoba; spotkanie — od–do i miejsce. Resztę ma pełna edycja.
+ */
+function quickActivityFields(opts: FormOptions, kind: ActivityKind, fixed: Record<string, string | null>): FieldSpec[] {
+  const fields: FieldSpec[] = [
+    { name: "kind", type: "hidden" },
+    {
+      name: "title",
+      label: "Tytuł",
+      type: "text",
+      required: true,
+      placeholder: kind === "SPOTKANIE" ? "np. spotkanie wstępne — potrzeby i działka" : kind === "ROZMOWA" ? "np. telefon — termin spotkania" : "np. wysłać portfolio",
+    },
+    { name: "date", label: kind === "SPOTKANIE" || kind === "ROZMOWA" ? "Dzień" : "Termin", type: "date", required: kind === "SPOTKANIE" || kind === "ROZMOWA", half: true },
+  ];
+  if (kind === "SPOTKANIE") {
+    fields.push(
+      { name: "location", label: "Miejsce / link", type: "text", half: true },
+      { name: "timeFrom", label: "Od", type: "time", half: true },
+      { name: "timeTo", label: "Do", type: "time", half: true },
+    );
+  } else if (kind === "ROZMOWA") {
+    fields.push({ name: "timeFrom", label: "Godzina", type: "time", half: true });
+  }
+  if (!("contactId" in fixed)) {
+    fields.push({ name: "contactId", label: "Osoba", type: "select", options: opts.contacts, parentField: "clientId" });
+  }
+  for (const key of Object.keys(fixed)) fields.push({ name: key, type: "hidden" });
+  if (kind === "SPOTKANIE" || kind === "ROZMOWA") {
+    fields.push(
+      { name: "completed", label: "Już się odbyło", type: "checkbox", half: true },
+      { name: "newContact", label: "Nowy kontakt", type: "checkbox", half: true, hint: "Liczy się do „≥ 3 tygodniowo”" },
+    );
+  }
   return fields;
 }
 
 export function activityFields(
   opts: FormOptions,
-  { fixed, salesWriter }: { fixed: Record<string, string | null>; salesWriter: boolean },
+  { fixed, salesWriter, kind }: { fixed: Record<string, string | null>; salesWriter: boolean; kind?: ActivityKind },
 ): FieldSpec[] {
+  if (kind) return quickActivityFields(opts, kind, fixed);
   const fields: FieldSpec[] = [
     { name: "kind", label: "Rodzaj", type: "select", options: optionsOf(ACTIVITY_KIND_LABEL), required: true, half: true },
     ...(salesWriter
@@ -232,7 +328,7 @@ export function activityFields(
     fields.push({ name: "contactId", label: "Osoba", type: "select", options: opts.contacts, parentField: "clientId", half: true });
   }
   if (!("opportunityId" in fixed) && !("partnerId" in fixed)) {
-    fields.push({ name: "opportunityId", label: "Szansa", type: "select", options: opts.opportunities, parentField: "clientId" });
+    fields.push({ name: "opportunityId", label: "Lead", type: "select", options: opts.opportunities, parentField: "clientId" });
   }
   for (const key of Object.keys(fixed)) fields.push({ name: key, type: "hidden" });
   fields.push(

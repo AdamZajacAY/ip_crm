@@ -94,7 +94,7 @@ export function tidyCompanyName(raw: string): string {
 }
 
 /** Typ organizacji tylko wtedy, gdy wynika wprost z oficjalnej nazwy. */
-function orgTypeFromName(name: string): OrgType | null {
+export function orgTypeFromName(name: string): OrgType | null {
   const n = name.toLocaleUpperCase("pl");
   if (/TOWARZYSTWO BUDOWNICTWA SPOŁECZNEGO|\bTBS\b/.test(n)) return "TBS";
   if (/SPOŁECZN\p{L}* INICJATYW\p{L}* MIESZKANIOW|\bSIM\b/u.test(n)) return "SIM";

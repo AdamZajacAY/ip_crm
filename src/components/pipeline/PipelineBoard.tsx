@@ -48,6 +48,15 @@ const GATE_CLS = {
 } as const;
 const GATE_ICON = { GO: "✓", ZARZAD: "!", NO_GO: "✕" } as const;
 
+/** Tylko to, co coś mówi: odbyte spotkania i telefony, a ostatni kontakt — gdy minęły 2 tygodnie. */
+function contactLine(c: BoardCard): string {
+  const parts: string[] = [];
+  if (c.counts.meetings) parts.push(`${c.counts.meetings} ${plural(c.counts.meetings, "spotkanie", "spotkania", "spotkań")}`);
+  if (c.counts.calls) parts.push(`${c.counts.calls} ${plural(c.counts.calls, "telefon", "telefony", "telefonów")}`);
+  if (c.lastContactDays !== null && c.lastContactDays >= 14) parts.push(`kontakt ${c.lastContactDays} d temu`);
+  return parts.join(" · ");
+}
+
 function initials(name: string | null) {
   if (!name) return "—";
   return name
@@ -174,8 +183,10 @@ export function PipelineBoard({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 truncate text-[12px] text-ink-soft">{c.clientName}</p>
-                    <p className="text-[11.5px] text-muted">{c.sourceLabel}</p>
+                    <p className="mt-1 truncate text-[12px] text-ink-soft">
+                      {c.clientName !== c.title && <>{c.clientName} · </>}
+                      <span className="text-muted">{c.sourceLabel}</span>
+                    </p>
 
                     {(c.gate || c.deadline) && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -201,26 +212,11 @@ export function PipelineBoard({
                       </div>
                     )}
 
-                    <p className="mt-2 flex flex-wrap gap-x-2 text-[11px] text-ink-soft" title="Odbyte spotkania i telefony, otwarte zadania, notatki">
-                      <span>
-                        {c.counts.meetings} {plural(c.counts.meetings, "spotkanie", "spotkania", "spotkań")}
-                      </span>
-                      <span>
-                        {c.counts.calls} {plural(c.counts.calls, "telefon", "telefony", "telefonów")}
-                      </span>
-                      <span className={c.counts.overdue ? "font-semibold text-crit" : ""}>
-                        {c.counts.overdue ? <span aria-hidden="true">✕ </span> : null}
-                        {c.counts.open} {plural(c.counts.open, "otwarte", "otwarte", "otwartych")}
-                      </span>
-                      {c.counts.notes > 0 && (
-                        <span>
-                          {c.counts.notes} {plural(c.counts.notes, "notatka", "notatki", "notatek")}
-                        </span>
-                      )}
-                      {c.lastContactDays !== null && (
-                        <span className="text-muted">kontakt {c.lastContactDays === 0 ? "dziś" : `${c.lastContactDays} d temu`}</span>
-                      )}
-                    </p>
+                    {contactLine(c) && (
+                      <p className="mt-1.5 text-[11px] text-muted" title="Odbyte spotkania i telefony, ostatni kontakt">
+                        {contactLine(c)}
+                      </p>
+                    )}
 
                     <div className="mt-2 flex items-end justify-between gap-2 border-t border-line pt-2">
                       <span className="min-w-0 text-[11.5px] leading-snug">
@@ -261,7 +257,11 @@ export function PipelineBoard({
         ) : (
           <FormDialogBody
             title={`${QUICK.find((q) => q.kind === adding.kind)?.title} · ${adding.card.title}`}
-            fields={activityFields(options, { fixed: { opportunityId: adding.card.id, clientId: adding.card.clientId }, salesWriter })}
+            fields={activityFields(options, {
+              fixed: { opportunityId: adding.card.id, clientId: adding.card.clientId },
+              salesWriter,
+              kind: adding.kind,
+            })}
             initial={{
               kind: adding.kind,
               opportunityId: adding.card.id,

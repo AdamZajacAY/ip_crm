@@ -20,6 +20,7 @@ import { promoteClientStatus } from "@/server/services/contact";
 import type { CurrentUser } from "@/server/session";
 import { dateOnlyUtc, dayKey } from "@/lib/format";
 import { normalizeText } from "@/lib/text";
+import { orgTypeFromName } from "@/server/registry/nip";
 import type {
   boardDecisionSchema,
   closeSchema,
@@ -37,14 +38,14 @@ import type {
 
 type CreateOutput = z.output<typeof opportunityCreateSchema>;
 /** Pola wymagane + dowolny podzbiór pozostałych (szansę zakłada też sekwencja outreach). */
-type CreateInput = Partial<CreateOutput> & Pick<CreateOutput, "title" | "path" | "source">;
+type CreateInput = Partial<CreateOutput> & Pick<CreateOutput, "path">;
 type PatchInput = z.output<typeof opportunityPatchSchema>;
 
 async function loadForWrite(user: CurrentUser, id: string) {
   const opp = await prisma.opportunity.findUnique({ where: { id }, include: { gate: true } });
-  if (!opp) throw new ApiError(404, "Nie znaleziono szansy");
+  if (!opp) throw new ApiError(404, "Nie znaleziono leada");
   if (!canEditOpportunity(user, opp)) {
-    throw new ApiError(403, "Szansę zmienia jej prowadzący, szef zespołu albo zespół sprzedaży");
+    throw new ApiError(403, "Leada zmienia jego prowadzący, szef zespołu albo zespół sprzedaży");
   }
   return opp;
 }
@@ -65,40 +66,53 @@ async function assertRefs(clientId: string, refs: { contactId?: string | null })
   }
 }
 
+/**
+ * Nowy lead. W pipeline pracujemy na leadach, więc firmy nie trzeba wcześniej zakładać ani wybierać
+ * z listy klientów: wpisana nazwa trafia do firmy o tej samej nazwie (bez względu na wielkość liter
+ * i polskie znaki), a nowa nazwa zakłada firmę jako lead („Pierwszy kontakt”). Klientem firma zostaje
+ * dopiero po konwersji wygranego leada.
+ */
 export async function createOpportunity(user: CurrentUser, input: CreateInput) {
-  const { clientId: pickedId, newClientName, newClientOrgType, ...rest } = input;
+  const { clientId: pickedId, company, title, source, ...rest } = input;
+  const leadSource = source ?? (input.path === "FORMALNA" ? "KONKURSY_PRZETARGI" : null);
+  if (!leadSource) throw new ApiError(422, "Wybierz źródło leada — liczą go wskaźniki źródeł");
   const ownerId = rest.ownerId === undefined ? user.id : rest.ownerId;
 
+  let existing: { id: string; name: string; status: string } | null = null;
+  const typed = company?.replace(/\s+/g, " ").trim() ?? "";
   if (pickedId) {
-    const client = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true } });
-    if (!client) throw new ApiError(422, "Nie znaleziono firmy");
-    await assertRefs(pickedId, rest);
+    existing = await prisma.client.findUnique({ where: { id: pickedId }, select: { id: true, name: true, status: true } });
+    if (!existing) throw new ApiError(422, "Nie znaleziono firmy");
   } else {
-    const name = newClientName?.trim();
-    if (!name) throw new ApiError(422, "Wybierz firmę z listy albo wpisz nazwę nowej firmy");
-    if (rest.contactId) throw new ApiError(422, "Osobę kontaktową nowej firmy dodasz na jej karcie");
-    const key = normalizeText(name);
-    const existing = await prisma.client.findMany({ select: { name: true } });
-    const twin = existing.find((c) => normalizeText(c.name) === key);
-    if (twin) throw new ApiError(422, `Firma „${twin.name}” jest już w CRM — wybierz ją z listy`);
+    if (!typed) throw new ApiError(422, "Wpisz nazwę firmy");
+    const key = normalizeText(typed);
+    const all = await prisma.client.findMany({ select: { id: true, name: true, status: true } });
+    existing = all.find((c) => normalizeText(c.name) === key) ?? null;
   }
+  if (existing) await assertRefs(existing.id, rest);
+  else if (rest.contactId) throw new ApiError(422, "Osobę kontaktową dodasz na karcie nowej firmy");
 
   const data = stripFinancials(user, rest);
   const firstStage = stagesForPath(input.path)[0];
+  const companyName = existing?.name ?? typed;
 
-  // Nowa firma powstaje razem z szansą jako lead („Pierwszy kontakt”) — klientem zostanie dopiero po konwersji.
   const opp = await prisma.$transaction(async (tx) => {
-    let clientId = pickedId;
+    let clientId = existing?.id;
     if (!clientId) {
-      const orgType = newClientOrgType ?? "INNY";
+      const orgType = orgTypeFromName(typed) ?? "INNY";
       const created = await tx.client.create({
-        data: { name: newClientName!.trim(), orgType, segment: ORG_TYPE_SEGMENT[orgType], status: "KONTAKT", ownerId },
+        data: { name: typed, orgType, segment: ORG_TYPE_SEGMENT[orgType], status: "KONTAKT", ownerId },
       });
       clientId = created.id;
+    } else if (existing?.status === "NIEAKTYWNY") {
+      // Porzucony lead wraca do pozyskania.
+      await tx.client.update({ where: { id: clientId }, data: { status: "KONTAKT" } });
     }
     return tx.opportunity.create({
       data: {
         ...data,
+        title: title?.trim() || companyName,
+        source: leadSource,
         clientId,
         leadDate: data.leadDate ?? undefined,
         ownerId,
@@ -107,8 +121,8 @@ export async function createOpportunity(user: CurrentUser, input: CreateInput) {
       },
     });
   });
-  if (pickedId) await promoteClientStatus(opp.clientId, "KONTAKT");
-  else await audit(user.id, "CREATE", "client", opp.clientId, { via: "opportunity" });
+  if (existing) await promoteClientStatus(opp.clientId, "KONTAKT");
+  else await audit(user.id, "CREATE", "client", opp.clientId, { via: "lead" });
   await audit(user.id, "CREATE", "opportunity", opp.id, { title: opp.title, path: opp.path, source: opp.source });
   return opp;
 }
@@ -135,9 +149,9 @@ export async function moveStage(user: CurrentUser, id: string, toStage: string) 
   const opp = await loadForWrite(user, id);
   const path = opp.path as SalesPath;
 
-  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Szansa jest zamknięta");
-  if (isTerminalStage(toStage)) throw new ApiError(422, "Zamknięcie szansy idzie przez okno „Zamknij”");
-  if (!isStageOfPath(path, toStage)) throw new ApiError(422, "Ten etap nie należy do ścieżki szansy");
+  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Lead jest zamknięty");
+  if (isTerminalStage(toStage)) throw new ApiError(422, "Zamknięcie leada idzie przez okno „Zamknij”");
+  if (!isStageOfPath(path, toStage)) throw new ApiError(422, "Ten etap nie należy do ścieżki leada");
   if (opp.stage === toStage) return opp;
 
   if (isPastGate(path, toStage)) {
@@ -148,7 +162,7 @@ export async function moveStage(user: CurrentUser, id: string, toStage: string) 
           ? "Najpierw wypełnij kartę go/no-go."
           : decision === "ZARZAD"
             ? "Wynik 8–11 pkt — czeka na decyzję zarządu."
-            : "Karta go/no-go wskazuje rezygnację — zamknij szansę z powodem.";
+            : "Karta go/no-go wskazuje rezygnację — zamknij leada z powodem.";
       throw new ApiError(409, `Bramka przed ofertą: ${why}`);
     }
   }
@@ -167,7 +181,7 @@ export async function moveStage(user: CurrentUser, id: string, toStage: string) 
 
 export async function closeOpportunity(user: CurrentUser, id: string, input: z.output<typeof closeSchema>) {
   const opp = await loadForWrite(user, id);
-  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Szansa jest już zamknięta");
+  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Lead jest już zamknięty");
 
   const note = input.decisionNote?.trim() || null;
   if (input.outcome === "UMOWA" && gateDecision(opp.gate) !== "GO") {
@@ -215,7 +229,7 @@ export async function closeOpportunity(user: CurrentUser, id: string, input: z.o
  */
 export async function saveGate(user: CurrentUser, id: string, input: z.output<typeof gateSchema>) {
   const opp = await loadForWrite(user, id);
-  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Szansa jest zamknięta");
+  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Lead jest zamknięty");
 
   const newTotal = gateTotal(input.scores);
   const totalChanged = !opp.gate || gateTotal(opp.gate.scores) !== newTotal;
@@ -248,8 +262,8 @@ export async function saveGate(user: CurrentUser, id: string, input: z.output<ty
 export async function decideBoard(user: CurrentUser, id: string, input: z.output<typeof boardDecisionSchema>) {
   if (!canDecideBoard(user.role)) throw new ApiError(403, "Decyzję w paśmie 8–11 pkt podejmuje zarząd");
   const opp = await prisma.opportunity.findUnique({ where: { id }, include: { gate: true } });
-  if (!opp?.gate) throw new ApiError(409, "Szansa nie ma karty go/no-go");
-  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Szansa jest zamknięta");
+  if (!opp?.gate) throw new ApiError(409, "Lead nie ma karty go/no-go");
+  if (isTerminalStage(opp.stage)) throw new ApiError(409, "Lead jest zamknięty");
   const band = gateBand(gateTotal(opp.gate.scores));
   if (band !== "ZARZAD") {
     throw new ApiError(409, `Wynik karty to „${GATE_DECISION_LABEL[band]}” — decyzja zarządu nie jest potrzebna`);
@@ -282,8 +296,8 @@ function workdayAfter(key: string, n: number): Date {
  */
 export async function convertOpportunity(user: CurrentUser, id: string, input: z.output<typeof convertSchema>) {
   const opp = await loadForWrite(user, id);
-  if (opp.stage !== "UMOWA") throw new ApiError(409, "Na klienta konwertuje się wygraną szansę (etap „Umowa”)");
-  if (opp.convertedAt) throw new ApiError(409, "Ta szansa jest już skonwertowana na klienta");
+  if (opp.stage !== "UMOWA") throw new ApiError(409, "Na klienta konwertuje się wygranego leada (etap „Umowa”)");
+  if (opp.convertedAt) throw new ApiError(409, "Ten lead jest już skonwertowany na klienta");
 
   const ownerId = input.ownerId || opp.ownerId || user.id;
   const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });

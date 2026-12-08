@@ -16,7 +16,7 @@ const ROLE_DESC: Record<Role, string> = {
   ADMIN: "Pełny dostęp i zarządzanie kontami",
   PARTNER: "Sprzedaż, KPI, cele, decyzje zarządu w paśmie 8–11 pkt",
   COO: "Koordynacja: pipeline, karty go/no-go, przypomnienia, KPI",
-  ARCHITEKT: "Swoje szanse, aktywności i odbiory; bez kwot i KPI",
+  ARCHITEKT: "Swoje leady, aktywności i odbiory; bez kwot i KPI",
 };
 
 export default async function AdminPage() {

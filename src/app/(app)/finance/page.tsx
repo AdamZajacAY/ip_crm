@@ -155,7 +155,7 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
               </dd>
             </div>
             <div>
-              <dt className="eyebrow">Szanse w CRM</dt>
+              <dt className="eyebrow">Leady w CRM</dt>
               <dd className="mt-1 text-[15px] font-semibold">{zlc(p.crm.weighted)}</dd>
               <dd className="text-[11.5px] text-muted">
                 {p.crm.openCount} {plural(p.crm.openCount, "otwarta", "otwarte", "otwartych")}{p.crm.unpriced ? `, ${p.crm.unpriced} bez wyceny` : ""}

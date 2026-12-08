@@ -33,7 +33,7 @@ export default async function SourcesPage() {
 
       <Card
         title="Które źródło działa w którym segmencie"
-        description={`Kropki: siła źródła (0–3) · liczby: szanse z ${year.label} · prowadzi wspólnik ds. komercji, chyba że zaznaczono`}
+        description={`Kropki: siła źródła (0–3) · liczby: leady z ${year.label} · prowadzi wspólnik ds. komercji, chyba że zaznaczono`}
         padded={false}
       >
         <div className="overflow-x-auto">
@@ -73,7 +73,7 @@ export default async function SourcesPage() {
                       <td key={seg} className="text-center">
                         <span className="inline-flex flex-col items-center gap-1">
                           <Dots value={p.strength[seg]} />
-                          <span className="text-[11.5px] tabular-nums text-muted" title={`Szanse z segmentu ${seg} w tym roku`}>
+                          <span className="text-[11.5px] tabular-nums text-muted" title={`Leady z segmentu ${seg} w tym roku`}>
                             {r?.bySegment[seg] ? r.bySegment[seg] : "·"}
                           </span>
                         </span>
@@ -95,7 +95,7 @@ export default async function SourcesPage() {
             <thead>
               <tr>
                 <th>Źródło</th>
-                <th className="num">Szanse</th>
+                <th className="num">Leady</th>
                 <th className="num">Spotkania</th>
                 <th className="num">Otwarte</th>
                 <th className="num">Wygrane</th>

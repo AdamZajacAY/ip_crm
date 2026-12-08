@@ -78,8 +78,8 @@ async function resolveContext(
       where: { id: input.opportunityId },
       select: { clientId: true, ownerId: true, teamLeadId: true },
     });
-    if (!opp) throw new ApiError(422, "Nie znaleziono szansy");
-    if (!canEditOpportunity(user, opp)) throw new ApiError(403, "Brak dostępu do tej szansy");
+    if (!opp) throw new ApiError(422, "Nie znaleziono leada");
+    if (!canEditOpportunity(user, opp)) throw new ApiError(403, "Brak dostępu do tego leada");
     clientId = opp.clientId;
   }
   if (input.contactId) {

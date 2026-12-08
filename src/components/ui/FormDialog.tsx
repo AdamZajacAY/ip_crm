@@ -6,6 +6,9 @@ import { readError, toast } from "@/components/ui/Toaster";
 
 export type Option = { value: string; label: string; parent?: string | null };
 
+/** Warunek widoczności: pole `field` ma jedną z wartości `is`. */
+export type Condition = { field: string; is: string | string[] };
+
 export type FieldSpec =
   | {
       name: string;
@@ -25,6 +28,10 @@ export type FieldSpec =
       lookup?: { url: string; label: string };
       /** Pole widać tylko, gdy wskazane pole jest puste (np. „nowa firma”, gdy nie wybrano z listy) */
       onlyIfEmpty?: string;
+      /** Pole widać tylko przy wskazanej wartości innego pola (np. „Kto polecił” przy źródle „Rekomendacje”) */
+      onlyIf?: Condition;
+      /** Podpowiedzi przy wpisywaniu (lista istniejących nazw); można wpisać też własną wartość */
+      suggestions?: string[];
     }
   | {
       name: string;
@@ -38,8 +45,9 @@ export type FieldSpec =
       parentField?: string;
       emptyLabel?: string;
       onlyIfEmpty?: string;
+      onlyIf?: Condition;
     }
-  | { name: string; label: string; type: "checkbox"; hint?: string; half?: boolean }
+  | { name: string; label: string; type: "checkbox"; hint?: string; half?: boolean; onlyIf?: Condition }
   | { name: string; label: string; type: "checkboxes"; options: Option[]; hint?: string }
   | { name: string; type: "hidden" }
   | { type: "section"; label: string; name?: undefined };
@@ -149,8 +157,16 @@ function initialState(fields: FieldSpec[], initial: FormValues): FormValues {
   return out;
 }
 
+/** Nazwy pól ukrytych w krótkich formularzach — do podglądu danych z rejestru (KRS). */
+const HIDDEN_LABEL: Record<string, string> = { address: "Adres", city: "Miasto", region: "Region", website: "Strona www", segment: "Segment" };
+
 function isConditionallyHidden(f: FieldSpec, values: FormValues): boolean {
-  return "onlyIfEmpty" in f && !!f.onlyIfEmpty && !!values[f.onlyIfEmpty];
+  if ("onlyIfEmpty" in f && f.onlyIfEmpty && values[f.onlyIfEmpty]) return true;
+  if ("onlyIf" in f && f.onlyIf) {
+    const allowed = Array.isArray(f.onlyIf.is) ? f.onlyIf.is : [f.onlyIf.is];
+    return !allowed.includes(String(values[f.onlyIf.field] ?? ""));
+  }
+  return false;
 }
 
 function toBody(fields: FieldSpec[], values: FormValues) {
@@ -159,7 +175,8 @@ function toBody(fields: FieldSpec[], values: FormValues) {
     if (!f.name) continue;
     const v = values[f.name];
     if (isConditionallyHidden(f, values)) {
-      body[f.name] = null;
+      // Ukryte pole czyści wartość (np. partner po zmianie źródła); ukryty checkbox po prostu nie jedzie.
+      if (f.type !== "checkbox") body[f.name] = null;
       continue;
     }
     switch (f.type) {
@@ -254,7 +271,7 @@ export function FormDialogBody({
   };
   const labelFor = (name: string) => {
     const f = fields.find((x) => x.name === name);
-    return f && "label" in f && f.label ? f.label : name;
+    return f && "label" in f && f.label ? f.label : (HIDDEN_LABEL[name] ?? name);
   };
 
   // Pole zależne traci wartość, gdy zmienia się rodzic (osoba innego klienta).
@@ -402,6 +419,7 @@ export function FormDialogBody({
                     autoComplete={"autoComplete" in f ? f.autoComplete : f.type === "password" ? "new-password" : undefined}
                     required={f.required}
                     placeholder={f.placeholder}
+                    list={"suggestions" in f && f.suggestions?.length ? `${id}-list` : undefined}
                     value={String(values[f.name] ?? "")}
                     onChange={(e) => set(f.name, e.target.value)}
                     onKeyDown={(e) => {
@@ -412,6 +430,13 @@ export function FormDialogBody({
                       }
                     }}
                   />
+                  {"suggestions" in f && f.suggestions?.length ? (
+                    <datalist id={`${id}-list`}>
+                      {f.suggestions.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  ) : null}
                   {"lookup" in f && f.lookup && (
                     <button
                       type="button"

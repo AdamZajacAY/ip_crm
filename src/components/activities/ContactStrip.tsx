@@ -5,7 +5,7 @@ import { activityFields, type FormOptions } from "@/lib/forms";
 import { plural } from "@/lib/text";
 import type { ContactStats } from "@/server/activityStats";
 
-/** Pasek wskaźników kontaktu na karcie klienta i szansy. Stan zawsze ikoną i słowem, nie samym kolorem. */
+/** Pasek wskaźników kontaktu na karcie firmy i leada. Stan zawsze ikoną i słowem, nie samym kolorem. */
 export function ContactStrip({ stats, extra }: { stats: ContactStats; extra?: { label: string; value: ReactNode; hint?: ReactNode } }) {
   const ago = stats.lastContactAt ? -(daysUntil(stats.lastContactAt) ?? 0) : null;
   const tiles: { label: string; value: ReactNode; hint?: ReactNode; warn?: boolean }[] = [
@@ -60,7 +60,7 @@ export function ContactStrip({ stats, extra }: { stats: ContactStats; extra?: { 
   );
 }
 
-/** Szybkie dodanie zadania, spotkania i telefonu w kontekście klienta albo szansy. */
+/** Szybkie dodanie zadania, spotkania i telefonu w kontekście firmy albo leada — krótki formularz. */
 export function QuickAdd({
   options,
   salesWriter,
@@ -76,7 +76,7 @@ export function QuickAdd({
     { kind: "ZADANIE", label: "Zadanie", title: "Nowe zadanie" },
     { kind: "SPOTKANIE", label: "Spotkanie", title: "Nowe spotkanie" },
     { kind: "ROZMOWA", label: "Telefon", title: "Nowy telefon" },
-  ];
+  ] as const;
   return (
     <div className="flex flex-wrap gap-1.5">
       {kinds.map((k) => (
@@ -86,7 +86,7 @@ export function QuickAdd({
           trigger={`+ ${k.label}`}
           triggerSize="sm"
           triggerVariant="secondary"
-          fields={activityFields(options, { fixed, salesWriter })}
+          fields={activityFields(options, { fixed, salesWriter, kind: k.kind })}
           initial={{ ...initial, kind: k.kind }}
           url="/api/activities"
           successMessage="Dodano"

@@ -11,13 +11,13 @@ w warstwie wizualnej strony [inicjatywaprojektowa.pl](https://inicjatywaprojekto
 | --- | --- | --- |
 | **Pulpit** | Tygodniowy rytm sprzedaży (kafelki z oceną tempa), lejek 48 → 20 → 6, pipeline obu ścieżek, źródła leadów, lista „Wymaga uwagi”, czas wspólnika | slajdy 9, 11, 12 |
 | **Pipeline** | Karty leadów z licznikami spotkań, telefonów i zadań, następnym krokiem i szybkim „+” (zadanie, spotkanie, telefon, notatka). Tablica etapów (przeciąganie kart) dla ścieżki **relacyjnej** (lead → rozmowa → karta go/no-go → analiza chłonności → oferta) i **formalnej** (monitoring → analiza warunków → karta → oferta/praca konkursowa → wynik) | slajd 10 |
-| **Karta szansy** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku), notatki, **konwersja wygranej szansy na klienta** | slajdy 5, 10 |
-| **Leady** | Firmy w pozyskaniu: lista docelowa outreachu, pierwszy kontakt, rozmowy; przy każdej etap jej szansy w pipeline. Segmenty A–D, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą | slajdy 2, 3, 6 |
-| **Klienci** | Tylko firmy z umową — po konwersji wygranej szansy albo wpisane jako dotychczasowi klienci; umowy, nowe szanse, odbiory i referencje | slajdy 2, 5 |
+| **Karta leada** | Karta go/no-go 6 × 0–3 pkt z progami ≥ 12 GO / 8–11 zarząd / < 8 rezygnacja, decyzja zarządu, zamknięcie (umowa / przegrana / rezygnacja z powodem), czynniki wygranej i przegranej, polecenie (podziękowanie + informacja o wyniku), notatki, **konwersja wygranego leada na klienta** | slajdy 5, 10 |
+| **Leady** | Firmy w pozyskaniu: lista docelowa outreachu, pierwszy kontakt, rozmowy; przy każdej etap jej leada w pipeline. Segmenty A–D, osoby (decydent + przygotowanie inwestycji), newsletter ze zgodą | slajdy 2, 3, 6 |
+| **Klienci** | Tylko firmy z umową — po konwersji wygranego leada albo wpisane jako dotychczasowi klienci; umowy, nowe leady, odbiory i referencje | slajdy 2, 5 |
 | **Aktywności** | Sekcje: zadania, spotkania (od–do, także kilkudniowe), telefony, zadania cykliczne, archiwum; notatki do każdej pozycji; odhaczenie przesuwa „ostatni kontakt” | slajdy 6, 11 |
 | **Źródła leadów** | Macierz siły źródeł × segment z kropkami (ocena) obok liczb (dane) + przestrzeń robocza dla każdego z 5 nowych źródeł | slajd 4 |
 | ↳ Rekomendacje | 20 partnerów z kontaktem co kwartał, prośba o referencję przy każdym odbiorze, polecenia | slajd 5 |
-| ↳ LinkedIn outreach | Lista docelowa 30 + 15, sekwencja D0 → 3–5 → 10 → 20 z terminami, spotkanie zakłada szansę, brak odpowiedzi → kandydat newslettera | slajd 6 |
+| ↳ LinkedIn outreach | Lista docelowa 30 + 15, sekwencja D0 → 3–5 → 10 → 20 z terminami, spotkanie zakłada leada w pipeline, brak odpowiedzi → kandydat newslettera | slajd 6 |
 | ↳ LinkedIn publikacje | 4 filary, 2 posty tygodniowo, 3 case studies na kwartał, kolejka publikacji | slajd 7 |
 | ↳ Newsletter | Wydania kwartalne (realizacja + regulacje + komentarz + CTA), 150 subskrybentów wyłącznie ze zgodą | slajd 8 |
 | ↳ Konferencje | 4–6 wydarzeń, wystąpienia, ≥ 3 spotkania na wydarzenie, follow-up w 48 h | slajd 8 |
@@ -72,7 +72,7 @@ Po dopisaniu zamknij i otwórz Terminal ponownie.
 | --- | --- | --- |
 | `wspolnik@ip.local` | Wspólnik | Wszystko poza administracją; decyduje o kartach 8–11 pkt |
 | `coo@ip.local` | COO | Cały proces, przypomnienia, KPI (bez Finansów) |
-| `architekt@ip.local` | Architekt (szef zespołu) | Swoje szanse i aktywności, bez kwot i KPI |
+| `architekt@ip.local` | Architekt (szef zespołu) | Swoje leady i aktywności, bez kwot i KPI |
 | `kierownik@ip.local` | Architekt (kierowniczka projektu) | Jak wyżej + swoje odbiory i referencje |
 | `admin@ip.local` | Administrator | Wszystko + konta użytkowników |
 
@@ -81,8 +81,8 @@ i wczytuje dane od nowa (daty liczone względem dnia uruchomienia).
 
 ## Reguły wbudowane w system
 
-- **Jedna bramka przed ofertą.** Szansa nie przejdzie za etap „Karta go/no-go” bez decyzji GO — także przy przeciąganiu karty.
-  Wynik 8–11 pkt czeka na decyzję zarządu (wspólnik lub administrator), poniżej 8 pkt szansę zamyka się jako rezygnację
+- **Jedna bramka przed ofertą.** Lead nie przejdzie za etap „Karta go/no-go” bez decyzji GO — także przy przeciąganiu karty.
+  Wynik 8–11 pkt czeka na decyzję zarządu (wspólnik lub administrator), poniżej 8 pkt leada zamyka się jako rezygnację
   **z powodem** (bez powodu baza nie przyjmie zapisu). Umowy nie da się zapisać bez przejścia bramki.
 - **Liczone, nie wpisywane.** Każdy wskaźnik jest liczony z danych przy otwarciu strony. W bazie zapisane są tylko cele
   zmienione przez zarząd.
@@ -112,7 +112,7 @@ i klienta, razem z paskiem wskaźników (spotkania, telefony, otwarte zadania, o
   CRM zakłada następne wystąpienie z kolejnym terminem, do daty „Powtarzaj do”.
 - **Archiwum nie kasuje historii.** Zarchiwizowana pozycja znika z list i przypomnień, ale odbyte spotkania i telefony
   dalej liczą się do KPI. Można ją przywrócić. Archiwizacja zadania cyklicznego kończy serię.
-- **Konwersja na klienta.** Na karcie szansy z umową: **Konwertuj na klienta** ustawia status „Klient”, opiekuna
+- **Konwersja na klienta.** Na karcie leada z umową: **Konwertuj na klienta** ustawia status „Klient”, opiekuna
   i osobę główną oraz zakłada zadania startowe (spotkanie startowe, faktura zaliczkowa, Karta Projektu, umowa
   i harmonogram płatności dla zarządu). Gdy firma już jest klientem (kolejna umowa), ten sam krok nazywa się
   **Przekaż do realizacji**.
@@ -120,12 +120,22 @@ i klienta, razem z paskiem wskaźników (spotkania, telefony, otwarte zadania, o
 ## Lead a klient
 
 **Lead to jeszcze nie klient.** Pipeline służy pozyskaniu: leady, rozmowy, karta go/no-go, analiza, oferta.
+Każda karta w Pipeline to lead; wygrany lead konwertuje się na klienta.
 
 - **Leady** to firmy w pozyskaniu (na liście docelowej, po pierwszym kontakcie, w rozmowach). **Klienci** to tylko
   firmy z umową. Karta firmy otwiera się w sekcji zgodnej ze statusem; stary link sam przekierowuje.
-- **Nowa szansa** w Pipeline: wybierz firmę z listy albo wpisz nazwę nowej firmy i typ organizacji — CRM założy ją
-  jako lead („Pierwszy kontakt”), nie klienta. Nie trzeba najpierw zakładać firmy osobno.
-- **Umowa nie robi klienta automatycznie.** Zamknięcie szansy jako „Umowa” zostawia firmę w leadach do kroku
+- **+ Nowy lead** (Pipeline, Leady, karta firmy) ma 3 pola: **Firma**, **Czego dotyczy** (puste = nazwa firmy)
+  i **Źródło** (przy rekomendacji — kto polecił, przy konferencji — wydarzenie). Na ścieżce formalnej: zamawiający,
+  postępowanie, termin złożenia i link do ogłoszenia. Firmę się wpisuje — z podpowiedziami; nazwa istniejącej firmy
+  (bez względu na wielkość liter i polskie znaki) trafia do niej, nowa zakłada firmę jako lead („Pierwszy kontakt”),
+  z typem i segmentem odczytanym z nazwy, gdy się da (TBS, SIM, gmina, szkoła…). Nie ma wyboru ani sprawdzania klienta.
+- Resztę (osoba kontaktowa, prowadzący, szef zespołu, inwestycja, honorarium, warunki konkursu) uzupełnia **Edytuj**
+  na karcie leada; karta pokazuje tylko wypełnione pola.
+- Zadanie, spotkanie i telefon dodane z karty leada albo z „+” na tablicy mają krótki formularz: tytuł, termin
+  (spotkanie: od–do i miejsce), osoba. Pełny formularz jest w **Aktywnościach** i przy edycji.
+- Firmę bez leada (np. na listę docelową outreachu) dodaje **+ Firma** w LinkedIn outreach → Lista docelowa
+  albo import CSV; klienta sprzed CRM — **+ Nowy klient** w Klientach (NIP, nazwa, typ).
+- **Umowa nie robi klienta automatycznie.** Zamknięcie leada jako „Umowa” zostawia firmę w leadach do kroku
   **Konwertuj na klienta**. Do tego czasu przypomina o nim pulpit („Wymaga uwagi”), lista leadów i Pipeline.
 - Nieaktywna firma z umową to **były klient** (filtr w Klientach), bez umowy — **porzucony lead** (filtr w Leadach).
 

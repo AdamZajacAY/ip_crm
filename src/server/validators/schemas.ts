@@ -100,7 +100,8 @@ const optUrl = z
 // ── Klienci i kontakty ───────────────────────────────────────────────────────
 export const clientCreateSchema = z.object({
   name: requiredText(200),
-  segment: z.enum(SEGMENTS),
+  /** Bez segmentu — wynika z typu organizacji (krótki formularz nowej firmy) */
+  segment: optEnum(SEGMENTS),
   orgType: z.enum(ORG_TYPES).optional(),
   status: z.enum(CLIENT_STATUSES).optional(),
   onTargetList: z.boolean().optional(),
@@ -113,7 +114,7 @@ export const clientCreateSchema = z.object({
   notes: optText(),
   ownerId: optId,
 });
-export const clientPatchSchema = clientCreateSchema.partial();
+export const clientPatchSchema = clientCreateSchema.partial().extend({ segment: z.enum(SEGMENTS).optional() });
 
 export const contactCreateSchema = z.object({
   clientId: z.string().min(1),
@@ -165,19 +166,20 @@ const opportunityFields = {
   notes: optText(),
 };
 
-/** Szansa dotyczy firmy z CRM albo nowej firmy wpisanej w tym samym formularzu (lead, nie klient). */
+/**
+ * Nowy lead: firma z karty (clientId) albo wpisana nazwa — serwer dopasuje ją do firmy w CRM
+ * albo założy nową jako lead. Nazwa leada i źródło (ścieżka formalna) mają wartości domyślne.
+ */
 export const opportunityCreateSchema = z
   .object({
     ...opportunityFields,
+    title: optText(200),
+    source: optEnum(LEAD_SOURCES),
     clientId: optId,
-    newClientName: optText(200),
-    newClientOrgType: optEnum(ORG_TYPES),
+    company: optText(200),
     path: z.enum(PATHS),
   })
-  .refine((v) => !!v.clientId !== !!v.newClientName, {
-    message: "Wybierz firmę z listy albo wpisz nazwę nowej firmy",
-    path: ["clientId"],
-  });
+  .refine((v) => !!v.clientId || !!v.company?.trim(), { message: "Wpisz nazwę firmy", path: ["company"] });
 
 export const opportunityPatchSchema = z
   .object(opportunityFields)
@@ -259,7 +261,7 @@ export const noteCreateSchema = z
     clientId: optId,
   })
   .refine((v) => [v.activityId, v.opportunityId, v.clientId].filter(Boolean).length === 1, {
-    message: "Notatka musi dotyczyć jednej aktywności, szansy albo firmy",
+    message: "Notatka musi dotyczyć jednej aktywności, leada albo firmy",
   });
 export const notePatchSchema = z.object({ body: requiredText(5000) });
 

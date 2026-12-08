@@ -22,8 +22,8 @@ async function assertTarget(user: CurrentUser, t: { activityId?: string | null; 
   }
   if (t.opportunityId) {
     const o = await prisma.opportunity.findUnique({ where: { id: t.opportunityId }, select: { ownerId: true, teamLeadId: true } });
-    if (!o) throw new ApiError(404, "Nie znaleziono szansy");
-    if (!canEditOpportunity(user, o)) throw new ApiError(403, "Notatkę do szansy dodaje prowadzący, szef zespołu albo zespół sprzedaży");
+    if (!o) throw new ApiError(404, "Nie znaleziono leada");
+    if (!canEditOpportunity(user, o)) throw new ApiError(403, "Notatkę do leada dodaje prowadzący, szef zespołu albo zespół sprzedaży");
     return "opportunity";
   }
   if (t.clientId) {

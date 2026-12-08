@@ -160,10 +160,10 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           canEdit && (
             <>
               <FormDialog
-                title="Edycja szansy"
+                title="Edycja leada"
                 trigger="Edytuj"
                 triggerVariant="secondary"
-                fields={[...opportunityFields(options, { withClient: false, financial, path }), { name: "clientId", type: "hidden" }]}
+                fields={[...opportunityFields(options, { financial, path }), { name: "clientId", type: "hidden" }]}
                 initial={editInitial}
                 url={`/api/opportunities/${opp.id}`}
                 method="PATCH"
@@ -290,34 +290,35 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
 
           <Card title="Szczegóły">
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+              {/* Tylko wypełnione pola — puste uzupełnia się przyciskiem „Edytuj”. */}
               <Field label="Prowadzi">{opp.owner?.fullName ?? "—"}</Field>
-              <Field label="Szef zespołu">{opp.teamLead?.fullName ?? "—"}</Field>
+              {opp.teamLead && <Field label="Szef zespołu">{opp.teamLead.fullName}</Field>}
               <Field label="Data leada">{formatDate(opp.leadDate)}</Field>
-              <Field label="Osoba kontaktowa">
-                {opp.contact ? (
-                  <>
-                    {opp.contact.fullName}
-                    {opp.contact.position && <span className="block text-[12px] text-muted">{opp.contact.position}</span>}
-                  </>
-                ) : (
-                  "—"
-                )}
-              </Field>
-              <Field label="Typologia">{labelOf(PROJECT_TYPE_LABEL, opp.projectType)}</Field>
-              <Field label="Lokalizacja">
-                {opp.location ?? "—"}
-                {opp.plotArea ? <span className="block text-[12px] text-muted">{formatNumber(opp.plotArea)} m² działki</span> : null}
-              </Field>
-              {financial && (
-                <>
-                  <Field label="Honorarium netto">{formatMoney(opp.value)}</Field>
-                  <Field label="Budżet inwestycji">{formatMoney(opp.investorBudget)}</Field>
-                  <Field label="Ważone etapem">
-                    {opp.value !== null && !closed ? `${formatMoney(opp.value * stageProbability(opp.stage), true)} · ${Math.round(stageProbability(opp.stage) * 100)}%` : "—"}
-                  </Field>
-                </>
+              {opp.contact && (
+                <Field label="Osoba kontaktowa">
+                  {opp.contact.fullName}
+                  {opp.contact.position && <span className="block text-[12px] text-muted">{opp.contact.position}</span>}
+                </Field>
               )}
-              <Field label="Spodziewana decyzja">{formatDate(opp.expectedCloseDate)}</Field>
+              {opp.projectType && <Field label="Typologia">{labelOf(PROJECT_TYPE_LABEL, opp.projectType)}</Field>}
+              {(opp.location || opp.plotArea) && (
+                <Field label="Lokalizacja">
+                  {opp.location ?? "—"}
+                  {opp.plotArea ? <span className="block text-[12px] text-muted">{formatNumber(opp.plotArea)} m² działki</span> : null}
+                </Field>
+              )}
+              {financial && opp.value !== null && (
+                <Field label="Honorarium netto">
+                  {formatMoney(opp.value)}
+                  {!closed && (
+                    <span className="block text-[12px] text-muted">
+                      ważone etapem {formatMoney(opp.value * stageProbability(opp.stage), true)} · {Math.round(stageProbability(opp.stage) * 100)}%
+                    </span>
+                  )}
+                </Field>
+              )}
+              {financial && opp.investorBudget !== null && <Field label="Budżet inwestycji">{formatMoney(opp.investorBudget)}</Field>}
+              {opp.expectedCloseDate && <Field label="Spodziewana decyzja">{formatDate(opp.expectedCloseDate)}</Field>}
               {opp.sourceDetail && <Field label="Szczegóły źródła">{opp.sourceDetail}</Field>}
               {opp.event && <Field label="Wydarzenie">{opp.event.name}</Field>}
               {opp.outreach && (
@@ -392,7 +393,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           </Card>
 
           <Card title="Notatki" description={notes.length ? `${notes.length}` : undefined}>
-            {canEdit && <NoteComposer target={{ opportunityId: opp.id }} placeholder="Notatka do szansy — ustalenia, ryzyka, co dalej…" />}
+            {canEdit && <NoteComposer target={{ opportunityId: opp.id }} placeholder="Notatka do leada — ustalenia, ryzyka, co dalej…" />}
             {notes.length > 0 ? (
               <div className={`space-y-3 ${canEdit ? "mt-4 border-t border-line pt-4" : ""}`}>
                 {notes.map((n) => (
